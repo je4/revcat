@@ -82,13 +82,13 @@ sequenceDiagram
     C->>MW: POST /graphql/ (Authorization: Bearer <apikey>[.<jwt>])
     MW->>MW: Extract bearer token & split on first "."
     alt Invalid API key
-        MW->>MW: Store error in request context ("error")
+        MW->>MW: Store error in request context (resolver.ContextKeyError)
         MW-->>C: Return (middleware does not call c.Next())
     else API key only
-        MW->>MW: Set context "client" and default client.Groups
+        MW->>MW: Set ContextKeyClient and default client.Groups
     else API key + JWT
         MW->>MW: validateJWT (HS256/384/512, exp, iat, jwtmaxage)
-        MW->>MW: Split claims.groups on semicolon to context "groups" & "client"
+        MW->>MW: Split claims.groups on semicolon to ContextKeyGroups & ContextKeyClient
     end
     MW->>R: Execute GraphQL query
     R->>R: BuildBaseFilter(client, groups...)
@@ -98,7 +98,7 @@ sequenceDiagram
     R-->>C: JSON GraphQL response
 ```
 
-> **Note:** On `graphqlAuthMiddleware` failure, the middleware sets `"error"` in the request context and returns without calling `c.Next()`, preventing the GraphQL handler from running.
+> **Note:** On `graphqlAuthMiddleware` failure, the middleware stores a generic error message (without echoing rejected API keys) under `resolver.ContextKeyError` and returns without calling `c.Next()`, preventing the GraphQL handler from running. The interactive Playground (`GET /graphql/`) is mounted outside `graphqlAuthMiddleware`, while `POST /graphql/` requires authentication and only accepts HTTP `POST`.
 
 ### REST API Authentication (`/rest/`)
 
@@ -130,28 +130,24 @@ sequenceDiagram
 
 ## Elasticsearch Search & Scoring Pipeline
 
-When `ElasticResolver.Search` is called, it constructs a layered Elasticsearch query combining mandatory filters, full-text and optional vector scoring, role/type boosting, and recency decay.
+When `ElasticResolver.Search` is called, it constructs a layered Elasticsearch query combining mandatory filters, full-text scoring, role/type boosting, and recency decay.
 
 ```mermaid
 flowchart TD
-    In[Search Request\nsearchType, query, facets, filter, vector, first, size, cursor, sort] --> Ctx[Read client & groups from context]
-    Ctx --> Cursor[Resolve pagination\ncursor overrides first/size]
-    Cursor --> Base[BuildBaseFilter\nClient AND/OR filters + ACL acl.meta.keyword]
+    In[Search Request\ninput: type, query, facets, filter, sort\npage: offset, size, cursor] --> Ctx[Read client & groups from context]
+    Ctx --> Cursor[Resolve pagination\ncursor overrides offset/size\nmax size 500, window <= 10000]
+    Cursor --> Base[BuildBaseFilter\nClient AND/OR filters + ACL terms on acl.meta.keyword\nfail-closed if no groups]
     Base --> UserFilter[Append explicit InFilter clauses\n& AND / Exists facet filters]
     UserFilter --> PostFilter[Collect OR facet filters into PostFilter\n& build self-excluding Term Aggregations]
     PostFilter --> QuerySplit{query != "" ?}
 
-    QuerySplit -->|Yes| FieldMap[Select fields by searchType\nall / author / estate / title / fulltext / collection / signature\nApply weight precedence:\nclient > global > defaultSearchWeights]
+    QuerySplit -->|Yes| FieldMap[Select fields by SearchType\nALL / AUTHOR / ESTATE / TITLE / FULLTEXT / COLLECTION / SIGNATURE\nApply weight precedence:\nclient > global > defaultSearchWeights]
     FieldMap --> GroupNested[Group fields by nested path\npersons, notes, extra, meta, queries, references, media.*]
     GroupNested --> BoolMust[Build SimpleQueryString queries\nWrap nested paths in NestedQuery -> esMust]
-    BoolMust --> BoostShould[Add title^10 / persons.name^5 wildcard query -> esShould]
-    QuerySplit -->|No| VecCheck
+    BoolMust --> BoostShould[If SearchType is ALL:\nadd title^10 & nested persons.name^5 -> esShould]
+    QuerySplit -->|No| RoleBoost
 
-    BoostShould --> VecCheck{"len(vector) > 0 ?"}
-    VecCheck -->|Yes| VecScore[Append ScriptScore cosineSimilarity\non content_vector field]
-    VecCheck -->|No| RoleBoost
-
-    VecScore --> RoleBoost{fieldWeights present & query != "" ?}
+    BoostShould --> RoleBoost{fieldWeights present & query != "" ?}
     RoleBoost -->|Yes| FnMult[Wrap query in FunctionScore\nScoreMode: Max, BoostMode: Multiply\nType & nested role weights]
     RoleBoost -->|No| RecencyCheck
 
@@ -160,7 +156,7 @@ flowchart TD
     RecencyCheck -->|No| Exec
 
     FnSum --> Exec[Execute ES Search\nexclude title_vector & content_vector\napply sort & pagination]
-    Exec --> ACLCheck[Per-hit ACL evaluation\nmeta -> return entry\ncontent -> mediaVisible\nglobal/guest -> !mediaProtected]
+    Exec --> ACLCheck[Case-insensitive evaluateACL\nmeta -> return entry\ncontent -> mediaVisible\nglobal/guest -> !mediaProtected]
     ACLCheck --> Out[Return model.SearchResult\nTotalCount, PageInfo cursors, Edges, Facets]
 ```
 
@@ -197,7 +193,7 @@ flowchart LR
     BR --> API[REST /item/:sig &\nGraphQL mediathekEntries]
 ```
 
-> **Limitation:** `badgerResolver` implements `LoadEntries`, `StoreEntry`, `DeleteEntry`, `MediathekEntries`, and `ReferencesFull`. `Search` and `VectorSearch` return a not-implemented error.
+> **Limitation:** `badgerResolver` implements `LoadEntries`, `StoreEntry`, `DeleteEntry`, `MediathekEntries`, and `ReferencesFull`. `Search` returns a not-implemented error.
 
 ## Search Evaluation Flow (`/rest/search/*query`)
 

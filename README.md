@@ -6,11 +6,11 @@ RevCat is a Go catalog service providing unified access to cultural heritage and
 
 ## Features
 
-- **GraphQL API (`/graphql/`)** with full-text search, nested field querying, vector similarity search (`cosineSimilarity`), dynamic facet aggregations, cursor-based pagination, ACL enforcement, and an interactive GraphQL Playground.
+- **GraphQL API (`/graphql/`)** with full-text search, nested field querying, dynamic facet aggregations, cursor-based pagination, ACL enforcement, and an interactive GraphQL Playground.
 - **Per-Client Ranking & Filtering** via TOML configuration: mandatory `AND`/`OR` base filters, ACL group scoping, custom search field weights, role/type `function_score` boosts, and tiered Gaussian recency boosts (`dateadded`).
 - **REST API (`/rest/`)** with Swagger/OpenAPI UI (`/swagger/index.html`) for creating, reading, updating, and deleting catalog entries, plus a Markdown search-ranking comparison endpoint (`/rest/search/*query`).
 - **Dual Storage Backends**:
-  - `ElasticResolver` for production search, aggregations, vector queries, and LRU-cached multi-get reads (`gcache`, 800 items).
+  - `ElasticResolver` for production search, aggregations, and LRU-cached multi-get reads (`gcache`, 800 items).
   - `badgerResolver` for offline/local read-only or writable key-value access using Brotli-compressed JSON documents.
 - **Go REST Client (`pkg/client`)** with functional options, automatic HS256 JWT signing/caching, and typed HTTP errors.
 - **UBCat Schema Adapter (`pkg/ubcat`)** mapping `gitlab.switch.ch/ub-unibas/rdv2/ubcat/v2` records to the unified `sourcetype.Source` interface.
@@ -33,7 +33,7 @@ flowchart LR
         Server --> Resolver
     end
 
-    Resolver -->|default mode| ES[(Elasticsearch 8\nIndex + Vectors)]
+    Resolver -->|default mode| ES[(Elasticsearch 8\nIndex)]
     Resolver -->|-local flag| Badger[(BadgerDB v4\nBrotli JSON)]
     BuildLocal[cmd/revcatbuildlocal] -->|search_after sync| ES
     BuildLocal -->|compress & store| Badger

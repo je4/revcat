@@ -83,23 +83,23 @@ flowchart TD
 - Defines the `Resolver` interface (`Search`, `MediathekEntries`, `ReferencesFull`, `LoadEntries`, `StoreEntry`, `DeleteEntry`).
 - **`ElasticResolver`**:
   - Full-text search across nested and root fields with per-client weight overrides.
-  - Optional dense-vector search (`cosineSimilarity` against `content_vector`).
-  - Facet term aggregations with post-filtering so facet counts remain independent of their own selection.
+  - Facet term aggregations with field validation and post-filtering only when other facet filters apply.
   - Role/type multiplicative `function_score` boosts and additive tiered Gaussian recency boosts (`DefaultRecencyBoostTiers`).
+  - Fail-closed ACL `terms` filtering and case-insensitive `evaluateACL` post-checks across `Search`, `MediathekEntries`, and `ReferencesFull`.
   - LRU `gcache` (800 entries) for `LoadEntries`, updated on `StoreEntry` and invalidated on `DeleteEntry`.
 - **`badgerResolver`**:
   - Stores and loads Brotli-compressed JSON `SourceData` records keyed by signature.
   - Supports `LoadEntries`, `StoreEntry`, `DeleteEntry`, `MediathekEntries`, and `ReferencesFull`.
-  - `Search` and `VectorSearch` are intentionally unimplemented.
+  - `Search` is intentionally unimplemented.
 - **`cursor.go`**: Base64/JSON pagination cursor codec (`NewCursor`, `DecodeCursor`, `Encode`).
-- **`helper.go`**: `CheckJWTValid`, `parseFieldKey` (bracket notation for nested fields), `createFilterQuery`, context extractors, `sourceMediaToMedia`, `sourceToMediathekBaseEntry`, `GetClaim`.
+- **`helper.go`**: `CheckJWTValid`, `ContextKey` constants, `evaluateACL`, `parseFieldKey` (bracket notation for nested fields), `createFilterQuery`, context extractors, `sourceMediaToMedia`, `sourceToMediathekBaseEntry`, `GetClaim`.
 - **`user.go`**: `User` struct and `NewGuestUser()` helper.
 
 ### `pkg/server`
 
 - **Files:** `service.go`, `graphql.go`, `rest.go`, `search_markdown.go`
 - `Controller` wraps a Gin router and `*http.Server` (optional TLS).
-- `graphql.go`: API-key / JWT middleware (`graphqlAuthMiddleware`), `gqlgen` handler, and Playground handler.
+- `graphql.go`: API-key / JWT middleware (`graphqlAuthMiddleware`), `POST`-only `gqlgen` handler, and unauthenticated Playground handler at `GET /graphql/`.
 - `rest.go`: global sync JWT middleware (`restAuthMiddleware`) and Swagger-annotated CRUD handlers (`getSignature`, `updateSignature`, `deleteSignature`).
 - `search_markdown.go`: `searchMarkdown` handler and `renderSearchMarkdown` report generator comparing target vs. baseline client rankings.
 
@@ -112,5 +112,5 @@ flowchart TD
 
 ### `tools/graph` & `tools/client`
 
-- `tools/graph`: `gqlgen` schema (`schema.graphqls`), dependency-injecting `Resolver` (`resolver.go`), generated server code (`generated.go`, `model/models_gen.go`), and thin delegations (`schema.resolvers.go`). Also contains legacy helper/cursor files (`helper.go`, `cursor.go`).
+- `tools/graph`: `gqlgen` schema (`schema.graphqls`), dependency-injecting `Resolver` (`resolver.go`), generated server code (`generated.go`, `model/models_gen.go`), and thin delegations (`schema.resolvers.go`).
 - `tools/client`: `gqlgenc`-generated GraphQL Go client built from queries in `tools/query/*.graphql`.

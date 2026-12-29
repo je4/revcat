@@ -7,7 +7,7 @@ RevCat exposes a **GraphQL API**, a **REST API** (with OpenAPI/Swagger documenta
 | Path | Method | Auth | Description |
 | :--- | :--- | :--- | :--- |
 | `/graphql/` | `POST` | `Bearer <apikey>[.<jwt>]` | GraphQL query endpoint |
-| `/graphql/` | `GET` | `Bearer <apikey>[.<jwt>]` | Interactive GraphQL Playground |
+| `/graphql/` | `GET` | None | Interactive GraphQL Playground |
 | `/rest/item/:signature` | `GET` | `Bearer <sync-jwt>` | Fetch a catalog item (`sourcetype.SourceData`) |
 | `/rest/item/:signature` | `POST` | `Bearer <sync-jwt>` | Create or overwrite a catalog item |
 | `/rest/item/:signature` | `DELETE` | `Bearer <sync-jwt>` | Delete a catalog item |
@@ -25,7 +25,7 @@ The schema is defined in `tools/graph/schema.graphqls` and served by `gqlgen`.
 ```mermaid
 classDiagram
     class Query {
-        +search(searchtype, query, facets, filter, vector, first, size, cursor, sort) SearchResult!
+        +search(input: SearchInput!, page: PageInput) SearchResult!
         +mediathekEntries(signatures) [MediathekFullEntry!]
     }
     class SearchResult {
@@ -37,7 +37,6 @@ classDiagram
     class PageInfo {
         +hasNextPage Boolean!
         +hasPreviousPage Boolean!
-        +currentCursor String!
         +startCursor String!
         +endCursor String!
     }
@@ -84,30 +83,49 @@ classDiagram
 #### `search`
 
 ```graphql
-search(
-  searchtype: String!
-  query: String!
+search(input: SearchInput!, page: PageInput): SearchResult!
+
+enum SearchType {
+  ALL
+  AUTHOR
+  ESTATE
+  TITLE
+  FULLTEXT
+  COLLECTION
+  SIGNATURE
+}
+
+enum SortOrder {
+  ASC
+  DESC
+}
+
+input SearchInput {
+  type: SearchType! = ALL
+  query: String! = ""
   facets: [InFacet!]
   filter: [InFilter!]
-  vector: [Float!]
-  first: Int
+  sort: [SortField!]
+}
+
+input PageInput {
+  offset: Int
   size: Int
   cursor: String
-  sort: [SortField!]
-): SearchResult!
+}
 ```
 
-Supported `searchtype` values:
+Supported `SearchType` values:
 
 | Value | Target Fields |
 | :--- | :--- |
-| `all` (or any other value) | `defaultSearchFields` (`title`, `persons.name`, `collectiontitle`, `series`, `tags`, `category`, `abstract`, `notes.title`, `notes.note`, `media.*.fulltext`) |
-| `author` | `persons.name` |
-| `estate` | `collectiontitle` |
-| `title` | `title` |
-| `fulltext` | `abstract`, `notes.title`, `notes.note`, `media.*.fulltext` |
-| `collection` | `collection` |
-| `signature` | `signature` |
+| `ALL` (default) | `defaultSearchFields` (`title`, `persons.name`, `collectiontitle`, `series`, `tags`, `category`, `abstract`, `notes.title`, `notes.note`, `media.*.fulltext`) |
+| `AUTHOR` | `persons.name` |
+| `ESTATE` | `collectiontitle` |
+| `TITLE` | `title` |
+| `FULLTEXT` | `abstract`, `notes.title`, `notes.note`, `media.*.fulltext` |
+| `COLLECTION` | `collection` |
+| `SIGNATURE` | `signature` |
 
 #### `mediathekEntries`
 
@@ -131,15 +149,17 @@ To target an Elasticsearch **nested** field, use bracket notation:
 [references].signature.keyword
 ```
 
-Fields ending in `.keyword` generate exact `term` queries; all other fields generate full-text `match` queries.
+Fields ending in `.keyword` generate exact `term` queries (or a single `terms` query for OR-semantics); all other fields generate full-text `match` queries.
+
+In `InFacet`, `query` is optional (`InFilter`), and `InFacetTerm.exclude` is forwarded to Elasticsearch's `terms` aggregation `exclude` parameter. Facet field names are validated against `^(\[[a-zA-Z0-9_.]+\]\.)?[a-zA-Z0-9_.]+$`.
 
 ### Pagination Cursors
 
-Cursors are Base64-encoded JSON objects (`{"from": 0, "size": 36}`). Passing `cursor` overrides `first` and `size`. Defaults: `from = 0`, `size = 36` (negative `size` resets to `25`).
+Cursors are Base64-encoded JSON objects (`{"from": 0, "size": 36}`). Passing `page.cursor` overrides `page.offset` and `page.size`. Defaults: `offset = 0`, `size = 36` (negative `size` resets to `25`). Limits: `size` is capped at `500`, and `offset + size` must not exceed `10000`. `endCursor` encodes `from + num` and `startCursor` encodes `max(from - num, 0)`.
 
 ### Sorting
 
-`SortField` accepts `{ field: String!, order: "asc" | "desc" }`. Field names are validated against `^[a-zA-Z0-9_.]*$`.
+`SortField` accepts `{ field: String!, order: SortOrder! = ASC }` (`ASC` | `DESC`). Field names are validated against `^[a-zA-Z0-9_.]*$`.
 
 ---
 
