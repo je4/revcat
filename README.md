@@ -108,6 +108,7 @@ revcat/
 
 - [Architecture & Data Flows](docs/architecture.md) — Component overview, authentication flows, scoring pipeline, and BadgerDB sync diagrams.
 - [API Reference](docs/api.md) — GraphQL schema & queries, REST endpoints, search ranking matrix, and Go REST client usage.
+- [Elasticsearch Query Builder Guide](docs/elasticsearch-queries.md) — Detailed German help page explaining how `ElasticResolver` builds filters, ACLs, facets, full-text queries, `function_score` boosts, and pagination.
 - [Packages Guide](docs/packages.md) — Package dependency graph and detailed description of every Go package.
 - [CLI Tools & Configuration](docs/cli-and-config.md) — Command-line tools, TOML configuration reference, code generation, and Docker setup.
 - [GraphQL Codegen Notes](tools/graphql.md) and [Swagger Codegen Notes](tools/swagger.md) — Quick command reminders for regenerating API artifacts.
