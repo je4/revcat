@@ -1,7 +1,6 @@
 package server
 
 import (
-	"fmt"
 	"strings"
 	"time"
 
@@ -31,37 +30,37 @@ func graphqlAuthMiddleware(clientByApiKey map[string]*config.Client, logger zLog
 	return func(c *gin.Context) {
 		tokenString, err := extractBearerToken(c.Request.Header.Get("Authorization"), logger)
 		if err != nil {
-			setContextValue(c, "error", err.Error())
+			setContextValue(c, resolver.ContextKeyError, err.Error())
 			return
 		}
 		parts := strings.SplitN(tokenString, ".", 2)
 
 		client, ok := clientByApiKey[parts[0]]
 		if !ok {
-			logger.Info().Msgf("invalid application key '%s'", parts[0])
-			setContextValue(c, "error", fmt.Sprintf("invalid application key '%s'", parts[0]))
+			logger.Info().Msg("invalid application key")
+			setContextValue(c, resolver.ContextKeyError, "invalid application key")
 			return
 		}
 		logger.Debug().Msgf("client: %s", client.Name)
 		if len(parts) != 2 {
 			// we only have an application key
-			setContextValue(c, "groups", client.Groups)
-			setContextValue(c, "client", client.Name)
+			setContextValue(c, resolver.ContextKeyGroups, client.Groups)
+			setContextValue(c, resolver.ContextKeyClient, client.Name)
 			c.Next()
 			return
 		}
 
 		claims, err := validateJWT(parts[1], string(client.JWTKey), &groupClaims{}, time.Duration(client.JWTMaxAge), logger)
 		if err != nil {
-			setContextValue(c, "error", err.Error())
+			setContextValue(c, resolver.ContextKeyError, err.Error())
 			return
 		}
 		groups := []string{}
 		if strings.TrimSpace(claims.Groups) != "" {
 			groups = strings.Split(claims.Groups, ";")
 		}
-		setContextValue(c, "groups", groups)
-		setContextValue(c, "client", client.Name)
+		setContextValue(c, resolver.ContextKeyGroups, groups)
+		setContextValue(c, resolver.ContextKeyClient, client.Name)
 		c.Next()
 	}
 }
@@ -73,13 +72,7 @@ func graphqlHandler(serverResolver resolver.Resolver, logger zLogger.ZLogger) gi
 			graph.Config{
 				Resolvers: graph.NewResolver(serverResolver, logger),
 			}))
-	h.AddTransport(transport.Websocket{
-		KeepAlivePingInterval: 10 * time.Second,
-	})
-	h.AddTransport(transport.Options{})
-	h.AddTransport(transport.GET{})
 	h.AddTransport(transport.POST{})
-	h.AddTransport(transport.MultipartForm{})
 	h.SetQueryCache(lru.New[*ast.QueryDocument](1000))
 	h.Use(extension.Introspection{})
 	h.Use(extension.AutomaticPersistedQuery{
@@ -92,7 +85,7 @@ func graphqlHandler(serverResolver resolver.Resolver, logger zLogger.ZLogger) gi
 
 // playgroundHandler serves the interactive GraphQL Playground at /graphql/.
 func playgroundHandler() gin.HandlerFunc {
-	h := playground.Handler("GraphQL", "/graphql")
+	h := playground.Handler("GraphQL", "/graphql/")
 	return func(c *gin.Context) {
 		h.ServeHTTP(c.Writer, c.Request)
 	}

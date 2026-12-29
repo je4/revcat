@@ -131,11 +131,6 @@ func BuildBaseFilter(client *config.Client, groups ...string) ([]types.Query, er
 		baseQuery.Must = append(baseQuery.Must, andQuery)
 
 	}
-	aclQuery := types.BoolQuery{
-		Must:               []types.Query{},
-		Should:             []types.Query{},
-		MinimumShouldMatch: 1,
-	}
 	grps := []string{}
 	for _, grp := range client.Groups {
 		grps = append(grps, strings.ToLower(grp))
@@ -145,26 +140,29 @@ func BuildBaseFilter(client *config.Client, groups ...string) ([]types.Query, er
 	}
 	slices.Sort(grps)
 	grps = slices.Compact(grps)
-	for _, grp := range grps {
-		aclQuery.Should = append(aclQuery.Should, types.Query{
-			Term: map[string]types.TermQuery{
-				"acl.meta.keyword": {
-					Value: grp,
-				},
-			},
-		})
-		//		aclQuery.Must = append(aclQuery.Must, createFilterQuery("acl.meta", grp))
-	}
-	if len(aclQuery.Should) == 0 {
-		aclQuery.MinimumShouldMatch = 0
-	}
 
 	var esFilter = []types.Query{}
 	if len(baseQuery.Must) > 0 || len(baseQuery.Should) > 0 {
 		esFilter = append(esFilter, types.Query{Bool: &baseQuery})
 	}
-	if len(aclQuery.Must) > 0 || len(aclQuery.Should) > 0 {
-		esFilter = append(esFilter, types.Query{Bool: &aclQuery})
+	if len(grps) == 0 {
+		// Fail closed: without any groups, match no documents in Elasticsearch
+		// so TotalCount and facets never leak unfiltered data.
+		esFilter = append(esFilter, types.Query{
+			Bool: &types.BoolQuery{
+				MustNot: []types.Query{
+					{MatchAll: types.NewMatchAllQuery()},
+				},
+			},
+		})
+	} else {
+		esFilter = append(esFilter, types.Query{
+			Terms: &types.TermsQuery{
+				TermsQuery: map[string]types.TermsQueryField{
+					"acl.meta.keyword": grps,
+				},
+			},
+		})
 	}
 
 	return esFilter, nil
@@ -212,6 +210,11 @@ func (r *ElasticResolver) LoadEntries(ctx context.Context, signatures []string) 
 	return result, nil
 }
 
+const (
+	maxPageSize     = 500
+	maxResultWindow = 10000
+)
+
 var sortFieldRegexp = regexp.MustCompile(`^[a-zA-Z0-9_.]*$`)
 
 type _sortField struct {
@@ -237,8 +240,8 @@ func (r *ElasticResolver) Search(
 	filter []*model.InFilter,
 	first *int, size *int, cursor *string,
 	sort []*model.SortField) (*model.SearchResult, error) {
-	if errValue := ctx.Value("error"); errValue != nil {
-		return nil, errors.Errorf("%s", errValue)
+	if err := authErrorFromContext(ctx); err != nil {
+		return nil, err
 	}
 	var from = 0
 	var num = 36
@@ -264,11 +267,17 @@ func (r *ElasticResolver) Search(
 	if num < 0 {
 		num = 25
 	}
-	groups, err := stringsFromContext(ctx, "groups")
+	if num > maxPageSize {
+		num = maxPageSize
+	}
+	if from+num > maxResultWindow {
+		return nil, errors.Errorf("pagination window exceeds maximum (%d): from=%d, size=%d", maxResultWindow, from, num)
+	}
+	groups, err := stringsFromContext(ctx, ContextKeyGroups)
 	if err != nil {
 		return nil, errors.Wrap(err, "cannot get groups from context")
 	}
-	clientName, err := stringFromContext(ctx, "client")
+	clientName, err := stringFromContext(ctx, ContextKeyClient)
 	if err != nil || clientName == "" {
 		return nil, errors.Wrap(err, "cannot get client from context")
 	}
@@ -334,13 +343,13 @@ func (r *ElasticResolver) Search(
 			}
 		}
 		if f.Term != nil {
+			if !facetFieldRegexp.MatchString(f.Term.Field) {
+				return nil, errors.Errorf("invalid facet field '%s'", f.Term.Field)
+			}
 			termAgg := &types.TermsAggregation{
 				Field:       &f.Term.Field,
 				Size:        &f.Term.Size,
 				MinDocCount: &f.Term.MinDocCount,
-				//				Exclude:     []string{"bangbang!!.*"},
-				//Include: aggInclude,
-				//			Name:  &f.Name,
 			}
 			if len(f.Term.Include) == 1 {
 				termAgg.Include = f.Term.Include[0]
@@ -353,17 +362,18 @@ func (r *ElasticResolver) Search(
 				termAgg.Exclude = f.Term.Exclude
 			}
 
-			agg := types.Aggregations{
-				Aggregations: map[string]types.Aggregations{
-					"theAggregation": {
-						Terms: termAgg,
-					},
-				},
-			}
+			var agg types.Aggregations
 			if len(facetFilter) > 0 {
-				agg.Filter = &types.Query{
-					Bool: &types.BoolQuery{
-						Filter: []types.Query{},
+				agg = types.Aggregations{
+					Filter: &types.Query{
+						Bool: &types.BoolQuery{
+							Filter: []types.Query{},
+						},
+					},
+					Aggregations: map[string]types.Aggregations{
+						"theAggregation": {
+							Terms: termAgg,
+						},
 					},
 				}
 				for _, ff := range facetFilter {
@@ -372,8 +382,8 @@ func (r *ElasticResolver) Search(
 					}
 				}
 			} else {
-				agg.Filter = &types.Query{
-					MatchAll: types.NewMatchAllQuery(),
+				agg = types.Aggregations{
+					Terms: termAgg,
 				}
 			}
 			esAggs[f.Term.Name] = agg
@@ -496,16 +506,29 @@ func (r *ElasticResolver) Search(
 			})
 		}
 
-		esShould = append(esShould, types.Query{
-			SimpleQueryString: &types.SimpleQueryStringQuery{
-				Query: query,
-				Fields: []string{
-					"title^10",
-					"persons.name^5",
+		if searchType == "" || searchType == "all" {
+			esShould = append(esShould,
+				types.Query{
+					SimpleQueryString: &types.SimpleQueryStringQuery{
+						Query:           query,
+						Fields:          []string{"title^10"},
+						AnalyzeWildcard: new(true),
+					},
 				},
-				AnalyzeWildcard: new(true),
-			},
-		})
+				types.Query{
+					Nested: &types.NestedQuery{
+						Path: "persons",
+						Query: types.Query{
+							SimpleQueryString: &types.SimpleQueryStringQuery{
+								Query:           query,
+								Fields:          []string{"persons.name^5"},
+								AnalyzeWildcard: new(true),
+							},
+						},
+					},
+				},
+			)
+		}
 		/*
 			esShould = append(esShould, types.Query{
 				Nested: &types.NestedQuery{
@@ -683,10 +706,8 @@ func (r *ElasticResolver) Search(
 			return nil, errors.Errorf("invalid sort field '%s'", s.Field)
 		}
 		var order sortorder.SortOrder
-		switch strings.ToLower(s.Order) {
-		case "asc":
-			order = sortorder.Asc
-		case "desc":
+		switch s.Order {
+		case model.SortOrderDesc:
 			order = sortorder.Desc
 		default:
 			order = sortorder.Asc
@@ -749,13 +770,18 @@ func (r *ElasticResolver) Search(
 			Name:   name,
 			Values: make([]model.FacetValue, 0),
 		}
-		filterAgg, ok := bucketAny.(*types.FilterAggregate)
-		if !ok {
+		var theAgg types.Aggregate
+		switch agg := bucketAny.(type) {
+		case *types.FilterAggregate:
+			var ok bool
+			theAgg, ok = agg.Aggregations["theAggregation"]
+			if !ok {
+				return nil, errors.Errorf("theAggregation not found in filter aggregate %s", name)
+			}
+		case *types.StringTermsAggregate:
+			theAgg = agg
+		default:
 			return nil, errors.Errorf("unknown base bucket type %T in %s", bucketAny, name)
-		}
-		theAgg, ok := filterAgg.Aggregations["theAggregation"]
-		if !ok {
-			return nil, errors.Errorf("theAggregation not found in filter aggregate %s", name)
 		}
 		switch bucket := theAgg.(type) {
 		case *types.StringTermsAggregate:
@@ -816,22 +842,9 @@ func (r *ElasticResolver) Search(
 		if err := json.Unmarshal(hit.Source_, source); err != nil {
 			return nil, errors.Wrapf(err, "cannot unmarshal hit %v", hit)
 		}
-		var access = make(map[string]bool)
-		var mediaProtected = false
-		for t, acls := range source.ACL {
-			t = strings.ToLower(t)
-			if t == "content" {
-				mediaProtected = !slices.Contains(acls, "global/guest")
-			}
-			for _, group := range groups {
-				if slices.Contains(acls, group) {
-					access[t] = true
-					break
-				}
-			}
-		}
-		if ok, found := access["meta"]; ok && found {
-			entry := r.sourceToMediathekFullEntry(nil, source, access["content"], mediaProtected)
+		metaOK, contentOK, mediaProtected := evaluateACL(source.ACL, groups)
+		if metaOK {
+			entry := r.sourceToMediathekFullEntry(nil, source, contentOK, mediaProtected)
 			if hit.Score_ != nil {
 				scoreVal := float64(*hit.Score_)
 				entry.Score = &scoreVal
@@ -929,8 +942,8 @@ func (r *ElasticResolver) sourceToMediathekFullEntry(_ context.Context, src *sou
 
 // MediathekEntries is the resolver for the mediathekEntries field.
 func (r *ElasticResolver) MediathekEntries(ctx context.Context, signatures []string) ([]*model.MediathekFullEntry, error) {
-	if errValue := ctx.Value("error"); errValue != nil {
-		return nil, errors.Errorf("%s", errValue)
+	if err := authErrorFromContext(ctx); err != nil {
+		return nil, err
 	}
 	docs, err := r.LoadEntries(ctx, signatures)
 	if err != nil {
@@ -938,27 +951,14 @@ func (r *ElasticResolver) MediathekEntries(ctx context.Context, signatures []str
 	}
 
 	entries := make([]*model.MediathekFullEntry, 0)
-	groups, err := stringsFromContext(ctx, "groups")
+	groups, err := stringsFromContext(ctx, ContextKeyGroups)
 	if err != nil {
 		return nil, errors.Wrap(err, "cannot get groups from context")
 	}
 	for _, doc := range docs {
-		access := make(map[string]bool)
-		mediaProtected := false
-		for t, acls := range doc.ACL {
-			t = strings.ToLower(t)
-			if t == "content" {
-				mediaProtected = !slices.Contains(acls, "global/guest")
-			}
-			for _, group := range groups {
-				if slices.Contains(acls, group) {
-					access[t] = true
-					break
-				}
-			}
-		}
-		if ok, found := access["meta"]; ok && found {
-			entry := r.sourceToMediathekFullEntry(ctx, &doc, access["content"], mediaProtected)
+		metaOK, contentOK, mediaProtected := evaluateACL(doc.ACL, groups)
+		if metaOK {
+			entry := r.sourceToMediathekFullEntry(ctx, &doc, contentOK, mediaProtected)
 			entries = append(entries, entry)
 		}
 	}
@@ -969,8 +969,8 @@ func (r *ElasticResolver) MediathekEntries(ctx context.Context, signatures []str
 // [references].signature.keyword equals obj.ID) and outgoing signature
 // references listed in obj.Extra["references"], enforcing meta ACL access.
 func (r *ElasticResolver) ReferencesFull(ctx context.Context, obj *model.MediathekFullEntry) ([]*model.MediathekBaseEntry, error) {
-	if errValue := ctx.Value("error"); errValue != nil {
-		return nil, errors.Errorf("%s", errValue)
+	if err := authErrorFromContext(ctx); err != nil {
+		return nil, err
 	}
 	var result = make([]*model.MediathekBaseEntry, 0)
 	sr, err := r.Search(ctx, "all", "", nil, []*model.InFilter{
@@ -982,10 +982,11 @@ func (r *ElasticResolver) ReferencesFull(ctx context.Context, obj *model.Mediath
 			},
 		},
 	}, nil, nil, nil, nil)
-	if err == nil {
-		for _, edge := range sr.Edges {
-			result = append(result, edge.Base)
-		}
+	if err != nil {
+		return nil, errors.Wrapf(err, "cannot search incoming references for '%s'", obj.ID)
+	}
+	for _, edge := range sr.Edges {
+		result = append(result, edge.Base)
 	}
 
 	var refSignatures = make([]string, 0)
@@ -1010,21 +1011,13 @@ func (r *ElasticResolver) ReferencesFull(ctx context.Context, obj *model.Mediath
 	if err != nil {
 		return nil, errors.Wrapf(err, "cannot load entries %v", refSignatures)
 	}
-	groups, err := stringsFromContext(ctx, "groups")
+	groups, err := stringsFromContext(ctx, ContextKeyGroups)
 	if err != nil {
 		return nil, errors.Wrap(err, "cannot get groups from context")
 	}
 	for _, doc := range docs {
-		access := make(map[string]bool)
-		for t, acls := range doc.ACL {
-			for _, group := range groups {
-				if slices.Contains(acls, group) {
-					access[strings.ToLower(t)] = true
-					break
-				}
-			}
-		}
-		if ok, found := access["meta"]; ok && found {
+		metaOK, _, _ := evaluateACL(doc.ACL, groups)
+		if metaOK {
 			entry := sourceToMediathekBaseEntry(&doc)
 			result = append(result, entry)
 		}

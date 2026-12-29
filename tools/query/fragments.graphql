@@ -1,5 +1,6 @@
 fragment MediathekBaseFragment on MediathekBaseEntry {
     signature
+    signatureOriginal
     collectionTitle
     source
     title {
@@ -11,6 +12,7 @@ fragment MediathekBaseFragment on MediathekBaseEntry {
     series
     place
     date
+    dateAdded
     category
     tags
     url
@@ -64,6 +66,7 @@ fragment MediaItemFragment on Media {
     type
     uri
     orientation
+    fulltext
     width
     height
 }

@@ -10,7 +10,7 @@ import (
 
 type RevCatGraphQLClient interface {
 	MediathekEntries(ctx context.Context, signatures []string, interceptors ...clientv2.RequestInterceptor) (*MediathekEntries, error)
-	Search(ctx context.Context, searchtype string, query string, facets []*InFacet, filter []*InFilter, first *int64, size *int64, cursor *string, sort []*SortField, interceptors ...clientv2.RequestInterceptor) (*Search, error)
+	Search(ctx context.Context, input SearchInput, page *PageInput, interceptors ...clientv2.RequestInterceptor) (*Search, error)
 }
 
 type Client struct {
@@ -22,27 +22,29 @@ func NewClient(cli clientv2.HttpClient, baseURL string, options *clientv2.Option
 }
 
 type MediathekBaseFragment struct {
-	Signature       string                       `json:"signature" graphql:"signature"`
-	CollectionTitle *string                      `json:"collectionTitle,omitempty" graphql:"collectionTitle"`
-	Source          string                       `json:"source" graphql:"source"`
-	Title           []*MultiLangFragment         `json:"title" graphql:"title"`
-	Person          []*PersonFragment            `json:"person,omitempty" graphql:"person"`
-	Series          *string                      `json:"series,omitempty" graphql:"series"`
-	Place           *string                      `json:"place,omitempty" graphql:"place"`
-	Date            *string                      `json:"date,omitempty" graphql:"date"`
-	Category        []string                     `json:"category,omitempty" graphql:"category"`
-	Tags            []string                     `json:"tags,omitempty" graphql:"tags"`
-	URL             *string                      `json:"url,omitempty" graphql:"url"`
-	Publisher       *string                      `json:"publisher,omitempty" graphql:"publisher"`
-	Rights          *string                      `json:"rights,omitempty" graphql:"rights"`
-	License         *string                      `json:"license,omitempty" graphql:"license"`
-	Type            *string                      `json:"type,omitempty" graphql:"type"`
-	MediaCount      []*MediaCountFragment        `json:"mediaCount,omitempty" graphql:"mediaCount"`
-	MediaVisible    bool                         `json:"mediaVisible" graphql:"mediaVisible"`
-	MediaProtected  bool                         `json:"mediaProtected" graphql:"mediaProtected"`
-	Poster          *MediaItemFragment           `json:"poster,omitempty" graphql:"poster"`
-	References      []*ReferenceFragment         `json:"references,omitempty" graphql:"references"`
-	ACL             []*MediathekBaseFragment_ACL `json:"acl,omitempty" graphql:"acl"`
+	Signature         string                       `json:"signature" graphql:"signature"`
+	SignatureOriginal string                       `json:"signatureOriginal" graphql:"signatureOriginal"`
+	CollectionTitle   *string                      `json:"collectionTitle,omitempty" graphql:"collectionTitle"`
+	Source            string                       `json:"source" graphql:"source"`
+	Title             []*MultiLangFragment         `json:"title" graphql:"title"`
+	Person            []*PersonFragment            `json:"person,omitempty" graphql:"person"`
+	Series            *string                      `json:"series,omitempty" graphql:"series"`
+	Place             *string                      `json:"place,omitempty" graphql:"place"`
+	Date              *string                      `json:"date,omitempty" graphql:"date"`
+	DateAdded         *string                      `json:"dateAdded,omitempty" graphql:"dateAdded"`
+	Category          []string                     `json:"category,omitempty" graphql:"category"`
+	Tags              []string                     `json:"tags,omitempty" graphql:"tags"`
+	URL               *string                      `json:"url,omitempty" graphql:"url"`
+	Publisher         *string                      `json:"publisher,omitempty" graphql:"publisher"`
+	Rights            *string                      `json:"rights,omitempty" graphql:"rights"`
+	License           *string                      `json:"license,omitempty" graphql:"license"`
+	Type              *string                      `json:"type,omitempty" graphql:"type"`
+	MediaCount        []*MediaCountFragment        `json:"mediaCount,omitempty" graphql:"mediaCount"`
+	MediaVisible      bool                         `json:"mediaVisible" graphql:"mediaVisible"`
+	MediaProtected    bool                         `json:"mediaProtected" graphql:"mediaProtected"`
+	Poster            *MediaItemFragment           `json:"poster,omitempty" graphql:"poster"`
+	References        []*ReferenceFragment         `json:"references,omitempty" graphql:"references"`
+	ACL               []*MediathekBaseFragment_ACL `json:"acl,omitempty" graphql:"acl"`
 }
 
 func (t *MediathekBaseFragment) GetSignature() string {
@@ -50,6 +52,12 @@ func (t *MediathekBaseFragment) GetSignature() string {
 		t = &MediathekBaseFragment{}
 	}
 	return t.Signature
+}
+func (t *MediathekBaseFragment) GetSignatureOriginal() string {
+	if t == nil {
+		t = &MediathekBaseFragment{}
+	}
+	return t.SignatureOriginal
 }
 func (t *MediathekBaseFragment) GetCollectionTitle() *string {
 	if t == nil {
@@ -92,6 +100,12 @@ func (t *MediathekBaseFragment) GetDate() *string {
 		t = &MediathekBaseFragment{}
 	}
 	return t.Date
+}
+func (t *MediathekBaseFragment) GetDateAdded() *string {
+	if t == nil {
+		t = &MediathekBaseFragment{}
+	}
+	return t.DateAdded
 }
 func (t *MediathekBaseFragment) GetCategory() []string {
 	if t == nil {
@@ -265,6 +279,7 @@ type MediaItemFragment struct {
 	Type        string  `json:"type" graphql:"type"`
 	URI         string  `json:"uri" graphql:"uri"`
 	Orientation int64   `json:"orientation" graphql:"orientation"`
+	Fulltext    *string `json:"fulltext,omitempty" graphql:"fulltext"`
 	Width       int64   `json:"width" graphql:"width"`
 	Height      int64   `json:"height" graphql:"height"`
 }
@@ -304,6 +319,12 @@ func (t *MediaItemFragment) GetOrientation() int64 {
 		t = &MediaItemFragment{}
 	}
 	return t.Orientation
+}
+func (t *MediaItemFragment) GetFulltext() *string {
+	if t == nil {
+		t = &MediaItemFragment{}
+	}
+	return t.Fulltext
 }
 func (t *MediaItemFragment) GetWidth() int64 {
 	if t == nil {
@@ -695,6 +716,7 @@ type Search_Search_Edges struct {
 	Media          []*MediaListFragment     `json:"media,omitempty" graphql:"media"`
 	Notes          []*NoteFragment          `json:"notes,omitempty" graphql:"notes"`
 	ReferencesFull []*MediathekBaseFragment `json:"referencesFull,omitempty" graphql:"referencesFull"`
+	Score          *float64                 `json:"score,omitempty" graphql:"score"`
 }
 
 func (t *Search_Search_Edges) GetTypename() *string {
@@ -744,6 +766,12 @@ func (t *Search_Search_Edges) GetReferencesFull() []*MediathekBaseFragment {
 		t = &Search_Search_Edges{}
 	}
 	return t.ReferencesFull
+}
+func (t *Search_Search_Edges) GetScore() *float64 {
+	if t == nil {
+		t = &Search_Search_Edges{}
+	}
+	return t.Score
 }
 
 type Search_Search struct {
@@ -833,6 +861,7 @@ const MediathekEntriesDocument = `query MediathekEntries ($signatures: [String!]
 }
 fragment MediathekBaseFragment on MediathekBaseEntry {
 	signature
+	signatureOriginal
 	collectionTitle
 	source
 	title {
@@ -844,6 +873,7 @@ fragment MediathekBaseFragment on MediathekBaseEntry {
 	series
 	place
 	date
+	dateAdded
 	category
 	tags
 	url
@@ -899,6 +929,7 @@ fragment MediaItemFragment on Media {
 	type
 	uri
 	orientation
+	fulltext
 	width
 	height
 }
@@ -940,14 +971,15 @@ func (c *Client) MediathekEntries(ctx context.Context, signatures []string, inte
 	return &res, nil
 }
 
-const SearchDocument = `query search ($searchtype: String!, $query: String!, $facets: [InFacet!], $filter: [InFilter!], $first: Int, $size: Int, $cursor: String, $sort: [SortField!]) {
-	search(searchtype: $searchtype, query: $query, facets: $facets, filter: $filter, first: $first, size: $size, cursor: $cursor, sort: $sort) {
+const SearchDocument = `query search ($input: SearchInput!, $page: PageInput) {
+	search(input: $input, page: $page) {
 		totalCount
 		pageInfo {
 			... PageInfoFragment
 		}
 		edges {
 			id
+			score
 			base {
 				... MediathekBaseFragment
 			}
@@ -982,6 +1014,7 @@ fragment PageInfoFragment on PageInfo {
 }
 fragment MediathekBaseFragment on MediathekBaseEntry {
 	signature
+	signatureOriginal
 	collectionTitle
 	source
 	title {
@@ -993,6 +1026,7 @@ fragment MediathekBaseFragment on MediathekBaseEntry {
 	series
 	place
 	date
+	dateAdded
 	category
 	tags
 	url
@@ -1048,6 +1082,7 @@ fragment MediaItemFragment on Media {
 	type
 	uri
 	orientation
+	fulltext
 	width
 	height
 }
@@ -1094,16 +1129,10 @@ fragment FacetValueIntFragment on FacetValueInt {
 }
 `
 
-func (c *Client) Search(ctx context.Context, searchtype string, query string, facets []*InFacet, filter []*InFilter, first *int64, size *int64, cursor *string, sort []*SortField, interceptors ...clientv2.RequestInterceptor) (*Search, error) {
+func (c *Client) Search(ctx context.Context, input SearchInput, page *PageInput, interceptors ...clientv2.RequestInterceptor) (*Search, error) {
 	vars := map[string]any{
-		"searchtype": searchtype,
-		"query":      query,
-		"facets":     facets,
-		"filter":     filter,
-		"first":      first,
-		"size":       size,
-		"cursor":     cursor,
-		"sort":       sort,
+		"input": input,
+		"page":  page,
 	}
 
 	var res Search

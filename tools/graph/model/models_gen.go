@@ -2,6 +2,13 @@
 
 package model
 
+import (
+	"bytes"
+	"fmt"
+	"io"
+	"strconv"
+)
+
 type FacetValue interface {
 	IsFacetValue()
 }
@@ -144,6 +151,12 @@ type PageInfo struct {
 	EndCursor       string `json:"endCursor"`
 }
 
+type PageInput struct {
+	Offset *int    `json:"offset,omitempty"`
+	Size   *int    `json:"size,omitempty"`
+	Cursor *string `json:"cursor,omitempty"`
+}
+
 type Person struct {
 	Name             string              `json:"name"`
 	Role             *string             `json:"role,omitempty"`
@@ -169,6 +182,14 @@ type Reference struct {
 	Signature string  `json:"signature"`
 }
 
+type SearchInput struct {
+	Type   SearchType   `json:"type"`
+	Query  string       `json:"query"`
+	Facets []*InFacet   `json:"facets,omitempty"`
+	Filter []*InFilter  `json:"filter,omitempty"`
+	Sort   []*SortField `json:"sort,omitempty"`
+}
+
 type SearchResult struct {
 	TotalCount int                   `json:"totalCount"`
 	PageInfo   *PageInfo             `json:"pageInfo"`
@@ -177,6 +198,126 @@ type SearchResult struct {
 }
 
 type SortField struct {
-	Field string `json:"field"`
-	Order string `json:"order"`
+	Field string    `json:"field"`
+	Order SortOrder `json:"order"`
+}
+
+type SearchType string
+
+const (
+	SearchTypeAll        SearchType = "ALL"
+	SearchTypeAuthor     SearchType = "AUTHOR"
+	SearchTypeEstate     SearchType = "ESTATE"
+	SearchTypeTitle      SearchType = "TITLE"
+	SearchTypeFulltext   SearchType = "FULLTEXT"
+	SearchTypeCollection SearchType = "COLLECTION"
+	SearchTypeSignature  SearchType = "SIGNATURE"
+)
+
+var AllSearchType = []SearchType{
+	SearchTypeAll,
+	SearchTypeAuthor,
+	SearchTypeEstate,
+	SearchTypeTitle,
+	SearchTypeFulltext,
+	SearchTypeCollection,
+	SearchTypeSignature,
+}
+
+func (e SearchType) IsValid() bool {
+	switch e {
+	case SearchTypeAll, SearchTypeAuthor, SearchTypeEstate, SearchTypeTitle, SearchTypeFulltext, SearchTypeCollection, SearchTypeSignature:
+		return true
+	}
+	return false
+}
+
+func (e SearchType) String() string {
+	return string(e)
+}
+
+func (e *SearchType) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = SearchType(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid SearchType", str)
+	}
+	return nil
+}
+
+func (e SearchType) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *SearchType) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e SearchType) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
+}
+
+type SortOrder string
+
+const (
+	SortOrderAsc  SortOrder = "ASC"
+	SortOrderDesc SortOrder = "DESC"
+)
+
+var AllSortOrder = []SortOrder{
+	SortOrderAsc,
+	SortOrderDesc,
+}
+
+func (e SortOrder) IsValid() bool {
+	switch e {
+	case SortOrderAsc, SortOrderDesc:
+		return true
+	}
+	return false
+}
+
+func (e SortOrder) String() string {
+	return string(e)
+}
+
+func (e *SortOrder) UnmarshalGQL(v any) error {
+	str, ok := v.(string)
+	if !ok {
+		return fmt.Errorf("enums must be strings")
+	}
+
+	*e = SortOrder(str)
+	if !e.IsValid() {
+		return fmt.Errorf("%s is not a valid SortOrder", str)
+	}
+	return nil
+}
+
+func (e SortOrder) MarshalGQL(w io.Writer) {
+	_, _ = fmt.Fprint(w, strconv.Quote(e.String()))
+}
+
+func (e *SortOrder) UnmarshalJSON(b []byte) error {
+	s, err := strconv.Unquote(string(b))
+	if err != nil {
+		return err
+	}
+	return e.UnmarshalGQL(s)
+}
+
+func (e SortOrder) MarshalJSON() ([]byte, error) {
+	var buf bytes.Buffer
+	e.MarshalGQL(&buf)
+	return buf.Bytes(), nil
 }

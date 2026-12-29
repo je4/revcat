@@ -10,6 +10,7 @@ import (
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/je4/revcat/v2/config"
+	"github.com/je4/revcat/v2/pkg/resolver"
 	uconfig "github.com/je4/utils/v2/pkg/config"
 	"github.com/je4/utils/v2/pkg/zLogger"
 	"github.com/rs/zerolog"
@@ -154,7 +155,7 @@ func TestRestAuthMiddleware(t *testing.T) {
 	r := gin.New()
 	r.Use(restAuthMiddleware(syncKey, logger))
 	r.GET("/test", func(c *gin.Context) {
-		errVal := c.Request.Context().Value("error")
+		errVal := c.Request.Context().Value(resolver.ContextKeyError)
 		c.JSON(http.StatusOK, gin.H{"error": errVal})
 	})
 
@@ -228,9 +229,9 @@ func TestGraphqlAuthMiddleware(t *testing.T) {
 	r.Use(graphqlAuthMiddleware(clientMap, logger))
 	r.GET("/graphql", func(c *gin.Context) {
 		c.JSON(http.StatusOK, gin.H{
-			"error":  c.Request.Context().Value("error"),
-			"client": c.Request.Context().Value("client"),
-			"groups": c.Request.Context().Value("groups"),
+			"error":  c.Request.Context().Value(resolver.ContextKeyError),
+			"client": c.Request.Context().Value(resolver.ContextKeyClient),
+			"groups": c.Request.Context().Value(resolver.ContextKeyGroups),
 		})
 	})
 
@@ -267,7 +268,7 @@ func TestGraphqlAuthMiddleware(t *testing.T) {
 		if w.Code != http.StatusOK {
 			t.Errorf("expected status 200, got %d", w.Code)
 		}
-		expectedBody := `{"client":null,"error":"invalid application key 'wrong-key'","groups":null}`
+		expectedBody := `{"client":null,"error":"invalid application key","groups":null}`
 		if w.Body.String() != expectedBody {
 			t.Errorf("expected %s, got %s", expectedBody, w.Body.String())
 		}

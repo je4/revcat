@@ -316,8 +316,8 @@ func TestSearchRoleScoreFunctionIntegration(t *testing.T) {
 	time.Sleep(2 * time.Second)
 
 	// 8. Search without role scoring
-	ctxWithoutRoles := context.WithValue(ctx, "groups", []string{"global/guest"})
-	ctxWithoutRoles = context.WithValue(ctxWithoutRoles, "client", "client_without_roles")
+	ctxWithoutRoles := context.WithValue(ctx, resolver.ContextKeyGroups, []string{"global/guest"})
+	ctxWithoutRoles = context.WithValue(ctxWithoutRoles, resolver.ContextKeyClient, "client_without_roles")
 
 	t.Logf("Searching for query %q", targetName)
 	resWithoutRoles, err := testResolver.Search(
@@ -332,8 +332,8 @@ func TestSearchRoleScoreFunctionIntegration(t *testing.T) {
 	t.Logf("TotalCount without roles: %d, Edges len: %d", resWithoutRoles.TotalCount, len(resWithoutRoles.Edges))
 
 	// 9. Search with role scoring
-	ctxWithRoles := context.WithValue(ctx, "groups", []string{"global/guest"})
-	ctxWithRoles = context.WithValue(ctxWithRoles, "client", "client_with_roles")
+	ctxWithRoles := context.WithValue(ctx, resolver.ContextKeyGroups, []string{"global/guest"})
+	ctxWithRoles = context.WithValue(ctxWithRoles, resolver.ContextKeyClient, "client_with_roles")
 
 	resWithRoles, err := testResolver.Search(
 		ctxWithRoles,
@@ -446,11 +446,11 @@ func TestPerformanceClientSearchMudaMathisIntegration(t *testing.T) {
 
 	// --- Part A: Live Search for "muda mathis" on the target index ---
 	t.Run("Live index search for muda mathis under performance client", func(t *testing.T) {
-		ctxPerf := context.WithValue(ctx, "groups", []string{"global/guest"})
-		ctxPerf = context.WithValue(ctxPerf, "client", "performance")
+		ctxPerf := context.WithValue(ctx, resolver.ContextKeyGroups, []string{"global/guest"})
+		ctxPerf = context.WithValue(ctxPerf, resolver.ContextKeyClient, "performance")
 
-		ctxBaseline := context.WithValue(ctx, "groups", []string{"global/guest"})
-		ctxBaseline = context.WithValue(ctxBaseline, "client", "default_baseline")
+		ctxBaseline := context.WithValue(ctx, resolver.ContextKeyGroups, []string{"global/guest"})
+		ctxBaseline = context.WithValue(ctxBaseline, resolver.ContextKeyClient, "default_baseline")
 
 		queryStr := "muda mathis"
 
@@ -881,8 +881,8 @@ func TestPerformanceClientSearchMudaMathisIntegration(t *testing.T) {
 		time.Sleep(2 * time.Second)
 
 		// 1. Search under baseline client (no weights, no category filter)
-		ctxBaseline := context.WithValue(ctx, "groups", []string{"global/guest"})
-		ctxBaseline = context.WithValue(ctxBaseline, "client", "default_baseline")
+		ctxBaseline := context.WithValue(ctx, resolver.ContextKeyGroups, []string{"global/guest"})
+		ctxBaseline = context.WithValue(ctxBaseline, resolver.ContextKeyClient, "default_baseline")
 
 		resBaseline, err := testResolver.Search(
 			ctxBaseline,
@@ -895,8 +895,8 @@ func TestPerformanceClientSearchMudaMathisIntegration(t *testing.T) {
 		}
 
 		// 2. Search under performance client (role weights + type weights + category filter)
-		ctxPerf := context.WithValue(ctx, "groups", []string{"global/guest"})
-		ctxPerf = context.WithValue(ctxPerf, "client", "performance")
+		ctxPerf := context.WithValue(ctx, resolver.ContextKeyGroups, []string{"global/guest"})
+		ctxPerf = context.WithValue(ctxPerf, resolver.ContextKeyClient, "performance")
 
 		resPerf, err := testResolver.Search(
 			ctxPerf,

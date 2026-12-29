@@ -1,11 +1,12 @@
-query search($searchtype: String!, $query: String!, $facets: [InFacet!], $filter: [InFilter!], $first: Int, $size: Int, $cursor: String, $sort: [SortField!]) {
-    search(searchtype: $searchtype, query: $query, facets: $facets, filter: $filter, first: $first, size: $size, cursor: $cursor, sort: $sort) {
+query search($input: SearchInput!, $page: PageInput) {
+    search(input: $input, page: $page) {
         totalCount
         pageInfo {
             ...PageInfoFragment
         }
         edges {
             id
+            score
             base {
                 ...MediathekBaseFragment
             }

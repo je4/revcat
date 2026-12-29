@@ -22,7 +22,7 @@ import (
 	ginSwagger "github.com/swaggo/gin-swagger"
 )
 
-func setContextValue(c *gin.Context, key string, val any) {
+func setContextValue(c *gin.Context, key resolver.ContextKey, val any) {
 	ctx := context.WithValue(c.Request.Context(), key, val)
 	c.Request = c.Request.WithContext(ctx)
 }
@@ -110,12 +110,13 @@ func NewController(localAddr, externalAddr string, cert *tls.Certificate, server
 	restRouter.DELETE("/item/:signature", ctrl.deleteSignature)
 	restRouter.GET("/search/*query", ctrl.searchMarkdown)
 
+	router.GET("/graphql/", playgroundHandler())
+
 	subRouter := router.Group("/graphql")
 	subRouter.Use(cors.Default())
 	subRouter.Use(graphqlAuthMiddleware(clientByApiKey, logger))
 
 	subRouter.POST("/", graphqlHandler(serverResolver, logger))
-	subRouter.GET("/", playgroundHandler())
 
 	var tlsConfig *tls.Config
 	if ctrl.cert != nil {

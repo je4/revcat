@@ -167,13 +167,41 @@ input InFacet {
     query: InFilter
 }
 
-input SortField {
-    field: String!
-    order: String! = "asc"
+enum SearchType {
+    ALL
+    AUTHOR
+    ESTATE
+    TITLE
+    FULLTEXT
+    COLLECTION
+    SIGNATURE
 }
 
+enum SortOrder {
+    ASC
+    DESC
+}
+
+input SortField {
+    field: String!
+    order: SortOrder! = ASC
+}
+
+input SearchInput {
+    type: SearchType! = ALL
+    query: String! = ""
+    facets: [InFacet!]
+    filter: [InFilter!]
+    sort: [SortField!]
+}
+
+input PageInput {
+    offset: Int
+    size: Int
+    cursor: String
+}
 
 type Query {
-  search(searchtype: String!, query: String!, facets: [InFacet!], filter: [InFilter!], first: Int, size: Int, cursor: String, sort: [SortField!]): SearchResult!
+  search(input: SearchInput!, page: PageInput): SearchResult!
   mediathekEntries(signatures: [String!]!): [MediathekFullEntry!]
 }

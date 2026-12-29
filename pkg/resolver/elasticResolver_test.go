@@ -10,6 +10,7 @@ import (
 
 	"github.com/elastic/go-elasticsearch/v8"
 	"github.com/je4/revcat/v2/config"
+	"github.com/je4/revcat/v2/tools/graph/model"
 )
 
 type searchCaptureTransport func(*http.Request) (*http.Response, error)
@@ -42,7 +43,7 @@ func TestElasticResolver_AddedBoost(t *testing.T) {
 				}
 				client := &config.Client{Name: "test", AddedBoost: enabled, FieldWeights: map[string]map[string]float64{"[persons].role": {"author": 3}}}
 				r := NewElasticResolver(elastic, "test", []*config.Client{client}, nil, nil, nil)
-				ctx := context.WithValue(context.Background(), "client", client.Name)
+				ctx := context.WithValue(context.Background(), ContextKeyClient, client.Name)
 				if _, err := r.Search(ctx, "all", query, nil, nil, nil, nil, nil, nil); err != nil {
 					t.Fatal(err)
 				}
@@ -273,7 +274,7 @@ func TestElasticResolver_FunctionScoreQueryGeneration(t *testing.T) {
 	}
 
 	r := NewElasticResolver(elastic, "test_index", []*config.Client{client}, nil, nil, nil)
-	ctx := context.WithValue(context.Background(), "client", client.Name)
+	ctx := context.WithValue(context.Background(), ContextKeyClient, client.Name)
 
 	query := "Max Mustermann"
 	if _, err := r.Search(ctx, "all", query, nil, nil, nil, nil, nil, nil); err != nil {
@@ -374,7 +375,7 @@ func TestElasticResolver_FieldWeightsPrecedence(t *testing.T) {
 	r := NewElasticResolver(elastic, "test_index", []*config.Client{clientCustom, clientFallback}, nil, globalWeights, nil)
 
 	// 1. Client with custom weights
-	ctxCustom := context.WithValue(context.Background(), "client", clientCustom.Name)
+	ctxCustom := context.WithValue(context.Background(), ContextKeyClient, clientCustom.Name)
 	if _, err := r.Search(ctxCustom, "all", "test", nil, nil, nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -384,7 +385,7 @@ func TestElasticResolver_FieldWeightsPrecedence(t *testing.T) {
 	}
 
 	// 2. Client with fallback to global weights
-	ctxFallback := context.WithValue(context.Background(), "client", clientFallback.Name)
+	ctxFallback := context.WithValue(context.Background(), ContextKeyClient, clientFallback.Name)
 	if _, err := r.Search(ctxFallback, "all", "test", nil, nil, nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -494,7 +495,7 @@ func TestElasticResolver_SearchWeightsPrecedence(t *testing.T) {
 	r := NewElasticResolver(elastic, "test_index", []*config.Client{clientCustom, clientFallback}, globalSearchWeights, nil, nil)
 
 	// 1. Client with custom weight for title (should be 9.0) and global weight for persons.name (should be 8.0)
-	ctxCustom := context.WithValue(context.Background(), "client", clientCustom.Name)
+	ctxCustom := context.WithValue(context.Background(), ContextKeyClient, clientCustom.Name)
 	if _, err := r.Search(ctxCustom, "all", "test", nil, nil, nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -508,7 +509,7 @@ func TestElasticResolver_SearchWeightsPrecedence(t *testing.T) {
 	}
 
 	// 2. Client fallback: global weight for title (7.0) and fallback for tags (default 2.0)
-	ctxFallback := context.WithValue(context.Background(), "client", clientFallback.Name)
+	ctxFallback := context.WithValue(context.Background(), ContextKeyClient, clientFallback.Name)
 	if _, err := r.Search(ctxFallback, "all", "test", nil, nil, nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
@@ -554,7 +555,7 @@ func TestElasticResolver_SearchWeightsFulltext(t *testing.T) {
 	}
 
 	r := NewElasticResolver(elastic, "test_index", []*config.Client{client}, nil, nil, nil)
-	ctx := context.WithValue(context.Background(), "client", client.Name)
+	ctx := context.WithValue(context.Background(), ContextKeyClient, client.Name)
 
 	if _, err := r.Search(ctx, "fulltext", "test query", nil, nil, nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
@@ -700,8 +701,8 @@ func TestElasticResolver_EmptyQueryAcrossClients(t *testing.T) {
 
 	// 1. Performance client empty query
 	t.Run("performance_client_empty_query", func(t *testing.T) {
-		ctx := context.WithValue(context.Background(), "client", "performance")
-		ctx = context.WithValue(ctx, "groups", []string{"global/guest"})
+		ctx := context.WithValue(context.Background(), ContextKeyClient, "performance")
+		ctx = context.WithValue(ctx, ContextKeyGroups, []string{"global/guest"})
 		size := 20
 		first := 5
 		res, err := r.Search(ctx, "all", "", nil, nil, &first, &size, nil, nil)
@@ -740,8 +741,8 @@ func TestElasticResolver_EmptyQueryAcrossClients(t *testing.T) {
 
 	// 2. Ink client empty query (no category filter)
 	t.Run("ink_client_empty_query", func(t *testing.T) {
-		ctx := context.WithValue(context.Background(), "client", "ink")
-		ctx = context.WithValue(ctx, "groups", []string{"global/guest"})
+		ctx := context.WithValue(context.Background(), ContextKeyClient, "ink")
+		ctx = context.WithValue(ctx, ContextKeyGroups, []string{"global/guest"})
 		res, err := r.Search(ctx, "all", "", nil, nil, nil, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("Search failed: %v", err)
@@ -761,8 +762,8 @@ func TestElasticResolver_EmptyQueryAcrossClients(t *testing.T) {
 
 	// 3. Baseline client empty query with default groups
 	t.Run("baseline_client_empty_query", func(t *testing.T) {
-		ctx := context.WithValue(context.Background(), "client", "default_baseline")
-		ctx = context.WithValue(ctx, "groups", []string{"global/guest"})
+		ctx := context.WithValue(context.Background(), ContextKeyClient, "default_baseline")
+		ctx = context.WithValue(ctx, ContextKeyGroups, []string{"global/guest"})
 		res, err := r.Search(ctx, "all", "", nil, nil, nil, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("Search failed: %v", err)
@@ -807,8 +808,8 @@ func TestElasticResolver_HitScoreMapping(t *testing.T) {
 
 	client := &config.Client{Name: "test", Groups: []string{"global/guest"}}
 	r := NewElasticResolver(elastic, "test_index", []*config.Client{client}, nil, nil, nil)
-	ctx := context.WithValue(context.Background(), "client", client.Name)
-	ctx = context.WithValue(ctx, "groups", []string{"global/guest"})
+	ctx := context.WithValue(context.Background(), ContextKeyClient, client.Name)
+	ctx = context.WithValue(ctx, ContextKeyGroups, []string{"global/guest"})
 
 	res, err := r.Search(ctx, "all", "test", nil, nil, nil, nil, nil, nil)
 	if err != nil {
@@ -822,5 +823,81 @@ func TestElasticResolver_HitScoreMapping(t *testing.T) {
 	}
 	if *res.Edges[0].Score != fakeHitScore {
 		t.Errorf("expected score %v, got %v", fakeHitScore, *res.Edges[0].Score)
+	}
+}
+
+func TestBuildBaseFilter_TermsAndFailClosed(t *testing.T) {
+	t.Run("multiple groups emit single terms query lowercased", func(t *testing.T) {
+		c := &config.Client{Name: "c", Groups: []string{"Global/Guest", "Staff"}}
+		filters, err := BuildBaseFilter(c, "Admin", "staff")
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(filters) != 1 || filters[0].Terms == nil {
+			t.Fatalf("expected single terms filter, got %#v", filters)
+		}
+		got, ok := filters[0].Terms.TermsQuery["acl.meta.keyword"].([]string)
+		if !ok {
+			t.Fatalf("expected []string terms value, got %T", filters[0].Terms.TermsQuery["acl.meta.keyword"])
+		}
+		if len(got) != 3 || got[0] != "admin" || got[1] != "global/guest" || got[2] != "staff" {
+			t.Errorf("unexpected normalized groups: %v", got)
+		}
+	})
+
+	t.Run("empty groups fail closed", func(t *testing.T) {
+		c := &config.Client{Name: "c"}
+		filters, err := BuildBaseFilter(c)
+		if err != nil {
+			t.Fatalf("unexpected error: %v", err)
+		}
+		if len(filters) != 1 || filters[0].Bool == nil || len(filters[0].Bool.MustNot) != 1 || filters[0].Bool.MustNot[0].MatchAll == nil {
+			t.Fatalf("expected fail-closed must_not match_all filter, got %#v", filters)
+		}
+	})
+}
+
+func TestCreateFilterQuery_TermsOptimization(t *testing.T) {
+	q, err := createFilterQuery(&model.InFilter{
+		BoolTerm: &model.InFilterBoolTerm{
+			Field:  "category.keyword",
+			And:    false,
+			Values: []string{"a", "b"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if q == nil || q.Terms == nil {
+		t.Fatalf("expected Terms query for OR keyword filter, got %#v", q)
+	}
+
+	nestedQ, err := createFilterQuery(&model.InFilter{
+		BoolTerm: &model.InFilterBoolTerm{
+			Field:  "[persons].role.keyword",
+			And:    false,
+			Values: []string{"author", "editor"},
+		},
+	})
+	if err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	if nestedQ == nil || nestedQ.Nested == nil || nestedQ.Nested.Query.Terms == nil {
+		t.Fatalf("expected Nested Terms query for OR nested keyword filter, got %#v", nestedQ)
+	}
+}
+
+func TestEvaluateACL_CaseInsensitive(t *testing.T) {
+	acl := map[string][]string{
+		"Meta":    {"Global/Guest"},
+		"Content": {"Staff"},
+	}
+	metaOK, contentOK, mediaProtected := evaluateACL(acl, []string{"global/guest", "staff"})
+	if !metaOK || !contentOK || !mediaProtected {
+		t.Errorf("expected metaOK=true, contentOK=true, mediaProtected=true; got %v, %v, %v", metaOK, contentOK, mediaProtected)
+	}
+	metaOK2, contentOK2, mediaProtected2 := evaluateACL(acl, []string{"GLOBAL/GUEST"})
+	if !metaOK2 || contentOK2 || !mediaProtected2 {
+		t.Errorf("expected metaOK=true, contentOK=false, mediaProtected=true; got %v, %v, %v", metaOK2, contentOK2, mediaProtected2)
 	}
 }

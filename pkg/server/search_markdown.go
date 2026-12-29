@@ -486,14 +486,14 @@ func (ctrl *Controller) searchMarkdown(c *gin.Context) {
 	wg.Add(2)
 	go func() {
 		defer wg.Done()
-		ctxTarget := context.WithValue(c.Request.Context(), "client", clientName)
-		ctxTarget = context.WithValue(ctxTarget, "groups", groups)
+		ctxTarget := context.WithValue(c.Request.Context(), resolver.ContextKeyClient, clientName)
+		ctxTarget = context.WithValue(ctxTarget, resolver.ContextKeyGroups, groups)
 		resTarget, errTarget = ctrl.resolver.Search(ctxTarget, "all", rawQuery, nil, nil, nil, &limit, nil, nil)
 	}()
 	go func() {
 		defer wg.Done()
-		ctxBaseline := context.WithValue(c.Request.Context(), "client", baselineName)
-		ctxBaseline = context.WithValue(ctxBaseline, "groups", groups)
+		ctxBaseline := context.WithValue(c.Request.Context(), resolver.ContextKeyClient, baselineName)
+		ctxBaseline = context.WithValue(ctxBaseline, resolver.ContextKeyGroups, groups)
 		resBaseline, errBaseline = ctrl.resolver.Search(ctxBaseline, "all", rawQuery, nil, nil, nil, &limit, nil, nil)
 	}()
 	wg.Wait()

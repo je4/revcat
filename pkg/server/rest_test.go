@@ -14,6 +14,7 @@ import (
 
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/je4/revcat/v2/config"
+	"github.com/je4/revcat/v2/pkg/resolver"
 	"github.com/je4/revcat/v2/pkg/sourcetype"
 	"github.com/je4/revcat/v2/tools/graph/model"
 )
@@ -30,7 +31,7 @@ func (m *mockResolver) Search(ctx context.Context, _ string, _ string, _ []*mode
 		return nil, m.err
 	}
 	if m.searchByClient != nil {
-		client, _ := ctx.Value("client").(string)
+		client, _ := ctx.Value(resolver.ContextKeyClient).(string)
 		if res, ok := m.searchByClient[client]; ok {
 			return res, nil
 		}

@@ -47,7 +47,23 @@ func CheckJWTValid(tokenstring string, secret string, alg []string, maxAge time.
 	return map[string]any{}, errors.New("token not valid")
 }
 
-var nestedRegexp = regexp.MustCompile(`^\[([^\[\]]+)\]\.(.*)$`)
+// ContextKey is a typed key for request context values shared between the HTTP
+// auth middleware and catalog resolvers.
+type ContextKey string
+
+const (
+	// ContextKeyError carries an authentication error message set by middleware.
+	ContextKeyError ContextKey = "error"
+	// ContextKeyGroups carries the caller's authorized ACL group slice ([]string).
+	ContextKeyGroups ContextKey = "groups"
+	// ContextKeyClient carries the authenticated client name (string).
+	ContextKeyClient ContextKey = "client"
+)
+
+var (
+	nestedRegexp     = regexp.MustCompile(`^\[([^\[\]]+)\]\.(.*)$`)
+	facetFieldRegexp = regexp.MustCompile(`^(\[[a-zA-Z0-9_.]+\]\.)?[a-zA-Z0-9_.]+$`)
+)
 
 // parseFieldKey parses an optional bracketed nested path (e.g.
 // "[persons].role") into nestedPath, fullFieldName, and a ".keyword" termField.
@@ -75,62 +91,64 @@ func createFilterQuery(filter *model.InFilter) (*types.Query, error) {
 		}}
 		return query, nil
 	} else if filter.BoolTerm != nil && len(filter.BoolTerm.Values) > 0 {
-		var query = &types.Query{Bool: &types.BoolQuery{}}
-		qList := []types.Query{}
 		matches := nestedRegexp.FindStringSubmatch(filter.BoolTerm.Field)
-		for _, val := range filter.BoolTerm.Values {
-			var subQuery types.Query
-			fieldName := filter.BoolTerm.Field
-			useMatch := true
+		isNested := len(matches) == 3
+		var nestedPath, fullFieldName string
+		if isNested {
+			nestedPath = matches[1]
+			fullFieldName = fmt.Sprintf("%s.%s", nestedPath, matches[2])
+		} else {
+			fullFieldName = filter.BoolTerm.Field
+		}
+		isKeyword := strings.HasSuffix(fullFieldName, ".keyword")
 
-			if len(matches) == 3 {
-				path := matches[1]
-				field := matches[2]
-				fullFieldName := fmt.Sprintf("%s.%s", path, field)
-				if strings.HasSuffix(field, ".keyword") {
-					useMatch = false
-				}
-
-				var innerQuery types.Query
-				if useMatch {
-					innerQuery = types.Query{
-						Match: map[string]types.MatchQuery{
-							fullFieldName: {Query: fmt.Sprintf("%v", val)},
-						},
-					}
-				} else {
-					innerQuery = types.Query{
-						Term: map[string]types.TermQuery{
-							fullFieldName: {Value: val},
-						},
-					}
-				}
-
-				subQuery = types.Query{
+		// For OR-semantics on keyword fields, emit a single Terms query instead
+		// of N individual Term (or Nested) clauses.
+		if !filter.BoolTerm.And && isKeyword {
+			termsQuery := types.Query{
+				Terms: &types.TermsQuery{
+					TermsQuery: map[string]types.TermsQueryField{
+						fullFieldName: filter.BoolTerm.Values,
+					},
+				},
+			}
+			if isNested {
+				termsQuery = types.Query{
 					Nested: &types.NestedQuery{
-						Path:  path,
-						Query: innerQuery,
+						Path:  nestedPath,
+						Query: termsQuery,
+					},
+				}
+			}
+			return &termsQuery, nil
+		}
+
+		var query = &types.Query{Bool: &types.BoolQuery{}}
+		qList := make([]types.Query, 0, len(filter.BoolTerm.Values))
+		for _, val := range filter.BoolTerm.Values {
+			var innerQuery types.Query
+			if isKeyword {
+				innerQuery = types.Query{
+					Term: map[string]types.TermQuery{
+						fullFieldName: {Value: val},
 					},
 				}
 			} else {
-				if strings.HasSuffix(fieldName, ".keyword") {
-					useMatch = false
-				}
-				if useMatch {
-					subQuery = types.Query{
-						Match: map[string]types.MatchQuery{
-							fieldName: {Query: fmt.Sprintf("%v", val)},
-						},
-					}
-				} else {
-					subQuery = types.Query{
-						Term: map[string]types.TermQuery{
-							fieldName: {Value: val},
-						},
-					}
+				innerQuery = types.Query{
+					Match: map[string]types.MatchQuery{
+						fullFieldName: {Query: val},
+					},
 				}
 			}
-			qList = append(qList, subQuery)
+			if isNested {
+				innerQuery = types.Query{
+					Nested: &types.NestedQuery{
+						Path:  nestedPath,
+						Query: innerQuery,
+					},
+				}
+			}
+			qList = append(qList, innerQuery)
 		}
 		if len(qList) > 0 {
 			if filter.BoolTerm.And {
@@ -142,14 +160,51 @@ func createFilterQuery(filter *model.InFilter) (*types.Query, error) {
 		}
 		return query, nil
 	}
-	//	return types.Query{}, errors.Errorf("unknown filter type")
 	return nil, nil
 }
 
-func stringsFromContext(ctx context.Context, key string) ([]string, error) {
+// evaluateACL performs case-insensitive ACL evaluation against the caller's groups.
+func evaluateACL(acl map[string][]string, groups []string) (metaOK, contentOK, mediaProtected bool) {
+	normGroups := make(map[string]struct{}, len(groups))
+	for _, g := range groups {
+		normGroups[strings.ToLower(g)] = struct{}{}
+	}
+	for t, acls := range acl {
+		tLower := strings.ToLower(t)
+		if tLower == "content" {
+			guestAllowed := false
+			for _, a := range acls {
+				if strings.ToLower(a) == "global/guest" {
+					guestAllowed = true
+					break
+				}
+			}
+			mediaProtected = !guestAllowed
+		}
+		for _, a := range acls {
+			if _, ok := normGroups[strings.ToLower(a)]; ok {
+				if tLower == "meta" {
+					metaOK = true
+				} else if tLower == "content" {
+					contentOK = true
+				}
+				break
+			}
+		}
+	}
+	return metaOK, contentOK, mediaProtected
+}
+
+func authErrorFromContext(ctx context.Context) error {
+	if errValue := ctx.Value(ContextKeyError); errValue != nil {
+		return errors.Errorf("%s", errValue)
+	}
+	return nil
+}
+
+func stringsFromContext(ctx context.Context, key ContextKey) ([]string, error) {
 	stringsAny := ctx.Value(key)
 	if stringsAny == nil {
-		//return nil, errors.Errorf("no value for '%s' found in context", key)
 		return []string{}, nil
 	}
 	strs, ok := stringsAny.([]string)
@@ -159,10 +214,9 @@ func stringsFromContext(ctx context.Context, key string) ([]string, error) {
 	return strs, nil
 }
 
-func stringFromContext(ctx context.Context, key string) (string, error) {
+func stringFromContext(ctx context.Context, key ContextKey) (string, error) {
 	stringAny := ctx.Value(key)
 	if stringAny == nil {
-		//return nil, errors.Errorf("no value for '%s' found in context", key)
 		return "", nil
 	}
 	str, ok := stringAny.(string)

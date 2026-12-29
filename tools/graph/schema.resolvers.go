@@ -7,6 +7,7 @@ package graph
 
 import (
 	"context"
+	"strings"
 
 	"github.com/je4/revcat/v2/tools/graph/model"
 )
@@ -17,8 +18,15 @@ func (r *mediathekFullEntryResolver) ReferencesFull(ctx context.Context, obj *mo
 }
 
 // Search is the resolver for the search field.
-func (r *queryResolver) Search(ctx context.Context, searchtype string, query string, facets []*model.InFacet, filter []*model.InFilter, first *int, size *int, cursor *string, sort []*model.SortField) (*model.SearchResult, error) {
-	return r.serverResolver.Search(ctx, searchtype, query, facets, filter, first, size, cursor, sort)
+func (r *queryResolver) Search(ctx context.Context, input model.SearchInput, page *model.PageInput) (*model.SearchResult, error) {
+	var offset, size *int
+	var cursor *string
+	if page != nil {
+		offset = page.Offset
+		size = page.Size
+		cursor = page.Cursor
+	}
+	return r.serverResolver.Search(ctx, strings.ToLower(string(input.Type)), input.Query, input.Facets, input.Filter, offset, size, cursor, input.Sort)
 }
 
 // MediathekEntries is the resolver for the mediathekEntries field.
