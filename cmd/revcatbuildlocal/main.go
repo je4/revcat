@@ -10,7 +10,6 @@ import (
 	"fmt"
 	"github.com/andybalholm/brotli"
 	"github.com/dgraph-io/badger/v4"
-	"github.com/elastic/elastic-transport-go/v8/elastictransport"
 	"github.com/elastic/go-elasticsearch/v8"
 	"github.com/elastic/go-elasticsearch/v8/typedapi/types"
 	"github.com/elastic/go-elasticsearch/v8/typedapi/types/enums/sortorder"
@@ -80,7 +79,7 @@ func main() {
 		if err != nil {
 			log.Panicf("cannot open logfile %s: %v", conf.LogFile, err)
 		}
-		defer fp.Close()
+		defer func() { _ = fp.Close() }()
 		out = fp
 	}
 
@@ -115,8 +114,6 @@ func main() {
 		// Retry up to 5 attempts
 		//
 		MaxRetries: 5,
-
-		Logger: &elastictransport.ColorLogger{Output: os.Stdout},
 		//		Transport: doer,
 	}
 	if conf.ElasticSearch.Debug {
@@ -139,7 +136,7 @@ func main() {
 	if err != nil {
 		log.Panic(err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 
 	var client *config.Client
 	for _, c := range conf.Client {
@@ -165,9 +162,9 @@ func main() {
 
 	var sort = types.SortOptions{
 		SortOptions: map[string]types.FieldSort{
-			"_score": types.FieldSort{
+			"_score": {
 				Order: &sortorder.Desc},
-			"signature.keyword": types.FieldSort{
+			"signature.keyword": {
 				Order: &sortorder.Asc},
 		},
 	}
@@ -182,7 +179,7 @@ func main() {
 		if len(result.Hits.Hits) == 0 {
 			break
 		}
-		db.Update(func(txn *badger.Txn) error {
+		if err := db.Update(func(txn *badger.Txn) error {
 			for _, doc := range result.Hits.Hits {
 				/*
 					source := sourcetype.SourceData{ID: doc.Id_}
@@ -212,6 +209,8 @@ func main() {
 				searchAfter = doc.Sort
 			}
 			return nil
-		})
+		}); err != nil {
+			logger.Panic().Err(err).Msg("cannot update badger database")
+		}
 	}
 }

@@ -91,7 +91,7 @@ func main() {
 		if err != nil {
 			log.Fatalf("cannot open logfile %s: %v", conf.LogFile, err)
 		}
-		defer fp.Close()
+		defer func() { _ = fp.Close() }()
 		out = fp
 	}
 
@@ -162,12 +162,14 @@ func main() {
 		if err != nil {
 			logger.Panic().Err(err).Msg("cannot open badger database")
 		}
-		defer db.Close()
+		defer func() { _ = db.Close() }()
 		serverResolver = resolver.NewBadgerResolver(logger, db)
 	}
 
 	ctrl := server.NewController(conf.LocalAddr, conf.ExternalAddr, cert, serverResolver, conf.Client, conf.SyncJWTKey.String(), logger)
-	ctrl.Start()
+	if err := ctrl.Start(); err != nil {
+		logger.Fatal().Err(err).Msg("cannot start server")
+	}
 
 	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
 	defer stop()

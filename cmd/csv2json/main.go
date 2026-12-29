@@ -22,15 +22,15 @@ type Category struct {
 func main() {
 	file, err := os.Open("data/thema_label.csv")
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Fehler beim Öffnen der CSV-Datei: %v\n", err)
+		_, _ = fmt.Fprintf(os.Stderr, "Fehler beim Öffnen der CSV-Datei: %v\n", err)
 		os.Exit(1)
 	}
-	defer file.Close()
+	defer func() { _ = file.Close() }()
 
 	reader := csv.NewReader(file)
 	// Überspringe Header
 	if _, err := reader.Read(); err != nil {
-		fmt.Fprintf(os.Stderr, "Fehler beim Lesen des Headers: %v\n", err)
+		_, _ = fmt.Fprintf(os.Stderr, "Fehler beim Lesen des Headers: %v\n", err)
 		os.Exit(1)
 	}
 
@@ -43,7 +43,7 @@ func main() {
 			break
 		}
 		if err != nil {
-			fmt.Fprintf(os.Stderr, "Fehler beim Lesen der Zeile: %v\n", err)
+			_, _ = fmt.Fprintf(os.Stderr, "Fehler beim Lesen der Zeile: %v\n", err)
 			os.Exit(1)
 		}
 
@@ -84,13 +84,13 @@ func main() {
 
 	output, err := json.Marshal(categories, jsontext.WithIndent("  "))
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Fehler beim Erstellen von JSON: %v\n", err)
+		_, _ = fmt.Fprintf(os.Stderr, "Fehler beim Erstellen von JSON: %v\n", err)
 		os.Exit(1)
 	}
 
 	err = os.WriteFile("data/thema_label.json", output, 0644)
 	if err != nil {
-		fmt.Fprintf(os.Stderr, "Fehler beim Schreiben der JSON-Datei: %v\n", err)
+		_, _ = fmt.Fprintf(os.Stderr, "Fehler beim Schreiben der JSON-Datei: %v\n", err)
 		os.Exit(1)
 	}
 

@@ -10,7 +10,6 @@ import (
 
 	"emperror.dev/errors"
 	"github.com/elastic/go-elasticsearch/v8/typedapi/types"
-	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
 	"github.com/je4/revcat/v2/pkg/sourcetype"
 	"github.com/je4/revcat/v2/tools/graph/model"
@@ -171,21 +170,6 @@ func stringFromContext(ctx context.Context, key string) (string, error) {
 		return "", errors.Errorf("invalid value type for '%s' found in context", key)
 	}
 	return str, nil
-}
-
-func ginContextFromContext(ctx context.Context) (*gin.Context, error) {
-	ginContext := ctx.Value("GinContextKey")
-	if ginContext == nil {
-		err := errors.Errorf("could not retrieve gin.Context")
-		return nil, err
-	}
-
-	gc, ok := ginContext.(*gin.Context)
-	if !ok {
-		err := errors.Errorf("gin.Context has wrong type")
-		return nil, err
-	}
-	return gc, nil
 }
 
 func sourceMediaToMedia(m *sourcetype.Media) *model.Media {

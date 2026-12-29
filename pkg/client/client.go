@@ -222,7 +222,7 @@ func (c *client) doRequest(ctx context.Context, method, signature, accept string
 	}
 
 	if resp.StatusCode != http.StatusOK {
-		defer resp.Body.Close()
+		defer func() { _ = resp.Body.Close() }()
 		return nil, c.parseResponseError(resp)
 	}
 
@@ -235,7 +235,7 @@ func (c *client) GetItem(ctx context.Context, signature string) (*sourcetype.Sou
 	if err != nil {
 		return nil, err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	var data sourcetype.SourceData
 	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
@@ -255,7 +255,7 @@ func (c *client) UpdateItem(ctx context.Context, signature string, data *sourcet
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	_, _ = io.Copy(io.Discard, resp.Body)
 	return nil
@@ -267,7 +267,7 @@ func (c *client) DeleteItem(ctx context.Context, signature string) error {
 	if err != nil {
 		return err
 	}
-	defer resp.Body.Close()
+	defer func() { _ = resp.Body.Close() }()
 
 	_, _ = io.Copy(io.Discard, resp.Body)
 	return nil

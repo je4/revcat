@@ -9,7 +9,6 @@ import (
 	"encoding/json/v2"
 	"flag"
 	"fmt"
-	"github.com/elastic/elastic-transport-go/v8/elastictransport"
 	elasticsearch "github.com/elastic/go-elasticsearch/v8"
 	"github.com/elastic/go-elasticsearch/v8/typedapi/core/search"
 	"github.com/elastic/go-elasticsearch/v8/typedapi/types"
@@ -29,7 +28,6 @@ import (
 )
 
 var configfile = flag.String("config", "", "location of toml configuration file")
-var local = flag.Bool("local", false, "run with local badger database")
 
 type LoggingHttpElasticClient struct {
 	c http.Client
@@ -83,7 +81,7 @@ func main() {
 		if err != nil {
 			log.Fatalf("cannot open logfile %s: %v", conf.LogFile, err)
 		}
-		defer fp.Close()
+		defer func() { _ = fp.Close() }()
 		out = fp
 	}
 
@@ -103,8 +101,6 @@ func main() {
 		// Retry up to 5 attempts
 		//
 		MaxRetries: 5,
-
-		Logger: &elastictransport.ColorLogger{Output: os.Stdout},
 		//		Transport: doer,
 	}
 	if conf.ElasticSearch.Debug {
@@ -127,16 +123,16 @@ func main() {
 		Query: &types.Query{
 			Bool: &types.BoolQuery{
 				Filter: []types.Query{
-					types.Query{
+					{
 						Term: map[string]types.TermQuery{
-							"acl.content.keyword": types.TermQuery{
+							"acl.content.keyword": {
 								Value: "global/guest",
 							},
 						},
 					},
-					types.Query{
+					{
 						Wildcard: map[string]types.WildcardQuery{
-							"signature.keyword": types.WildcardQuery{
+							"signature.keyword": {
 								Value: new("zotero2-2486551*"),
 							},
 						},
@@ -149,15 +145,15 @@ func main() {
 	var searchAfter types.FieldValue = ""
 	var num int64 = 0
 	for {
-		search := elastic.Search().
+		req := elastic.Search().
 			Index(conf.ElasticSearch.Index).
 			Request(searchRequest).
 			Sort("signature.keyword").
 			Size(500)
 		if searchAfter != "" {
-			search.SearchAfter(searchAfter)
+			req.SearchAfter(searchAfter)
 		}
-		resp, err := search.Do(context.Background())
+		resp, err := req.Do(context.Background())
 		if err != nil {
 			logger.Fatal().Err(err)
 		}

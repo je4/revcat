@@ -334,12 +334,24 @@ func TestSourceDataAndUBSchema001(t *testing.T) {
 
 	// 5. Vergleich mit SourceData (andere Implementierung des Source-Interfaces)
 	sd := &sourcetype.SourceData{}
-	sd.SetID(id)
-	sd.SetSignature(signature)
-	sd.SetTitle(title.String())
-	sd.SetDate(date)
-	sd.SetAbstract(abstract)
-	sd.SetPersons(persons)
+	if err := sd.SetID(id); err != nil {
+		t.Fatalf("sd.SetID() error = %v", err)
+	}
+	if err := sd.SetSignature(signature); err != nil {
+		t.Fatalf("sd.SetSignature() error = %v", err)
+	}
+	if err := sd.SetTitle(title.String()); err != nil {
+		t.Fatalf("sd.SetTitle() error = %v", err)
+	}
+	if err := sd.SetDate(date); err != nil {
+		t.Fatalf("sd.SetDate() error = %v", err)
+	}
+	if err := sd.SetAbstract(abstract); err != nil {
+		t.Fatalf("sd.SetAbstract() error = %v", err)
+	}
+	if err := sd.SetPersons(persons); err != nil {
+		t.Fatalf("sd.SetPersons() error = %v", err)
+	}
 
 	// Prüfe ob beide Implementierungen die gleichen Werte über das Interface liefern
 	var s1 sourcetype.Source = m

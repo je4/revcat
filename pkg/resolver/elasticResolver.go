@@ -205,7 +205,9 @@ func (r *ElasticResolver) LoadEntries(ctx context.Context, signatures []string) 
 				return nil, errors.Wrapf(err, "cannot unmarshal source %v", source)
 			}
 			result = append(result, source)
-			r.objectCache.Set(doc.Id_, source)
+			if err := r.objectCache.Set(doc.Id_, source); err != nil {
+				r.logger.Error().Err(err).Msgf("cannot cache item '%s'", doc.Id_)
+			}
 		}
 	}
 	return result, nil
@@ -354,7 +356,7 @@ func (r *ElasticResolver) Search(
 
 			agg := types.Aggregations{
 				Aggregations: map[string]types.Aggregations{
-					"theAggregation": types.Aggregations{
+					"theAggregation": {
 						Terms: termAgg,
 					},
 				},
@@ -866,7 +868,7 @@ func (r *ElasticResolver) Search(
 	return result, nil
 }
 
-func (r *ElasticResolver) sourceToMediathekFullEntry(ctx context.Context, src *sourcetype.SourceData, mediaVisible, mediaProtected bool) *model.MediathekFullEntry {
+func (r *ElasticResolver) sourceToMediathekFullEntry(_ context.Context, src *sourcetype.SourceData, mediaVisible, mediaProtected bool) *model.MediathekFullEntry {
 	entry := &model.MediathekFullEntry{
 		ID:             src.GetID(),
 		Base:           sourceToMediathekBaseEntry(src),
@@ -1072,7 +1074,9 @@ func (r *ElasticResolver) StoreEntry(ctx context.Context, signature string, data
 	if data != nil {
 		sourceCopy := *data
 		sourceCopy.ID = signature
-		r.objectCache.Set(signature, sourceCopy)
+		if err := r.objectCache.Set(signature, sourceCopy); err != nil {
+			r.logger.Error().Err(err).Msgf("cannot cache item '%s'", signature)
+		}
 	}
 	return nil
 }

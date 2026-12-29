@@ -108,33 +108,33 @@ func GenerateToken(cfg *Config) (string, error) {
 }
 
 func printUsage(w io.Writer) {
-	fmt.Fprintln(w, "Usage of create_rest_token:")
-	fmt.Fprintln(w, "  create_rest_token -jwtkey <key> [-duration <dur>] [-subject <sub>]")
-	fmt.Fprintln(w, "  create_rest_token <key>")
-	fmt.Fprintln(w, "\nFlags:")
-	fmt.Fprintln(w, "  -jwtkey, -key, -k string")
-	fmt.Fprintln(w, "        JWT secret key for signing")
-	fmt.Fprintln(w, "  -duration, -lifetime, -d duration")
-	fmt.Fprintln(w, "        Token lifetime duration (e.g. 1h, 30m, max 4h) (default 1h0m0s)")
-	fmt.Fprintln(w, "  -subject, -sub string")
-	fmt.Fprintln(w, "        Optional JWT subject claim")
+	_, _ = fmt.Fprintln(w, "Usage of create_rest_token:")
+	_, _ = fmt.Fprintln(w, "  create_rest_token -jwtkey <key> [-duration <dur>] [-subject <sub>]")
+	_, _ = fmt.Fprintln(w, "  create_rest_token <key>")
+	_, _ = fmt.Fprintln(w, "\nFlags:")
+	_, _ = fmt.Fprintln(w, "  -jwtkey, -key, -k string")
+	_, _ = fmt.Fprintln(w, "        JWT secret key for signing")
+	_, _ = fmt.Fprintln(w, "  -duration, -lifetime, -d duration")
+	_, _ = fmt.Fprintln(w, "        Token lifetime duration (e.g. 1h, 30m, max 4h) (default 1h0m0s)")
+	_, _ = fmt.Fprintln(w, "  -subject, -sub string")
+	_, _ = fmt.Fprintln(w, "        Optional JWT subject claim")
 }
 
 func run(args []string, getenv func(string) string, stdout io.Writer, stderr io.Writer) int {
 	cfg, err := parseFlags(args, getenv)
 	if err != nil {
-		fmt.Fprintf(stderr, "Error: %v\n\n", err)
+		_, _ = fmt.Fprintf(stderr, "Error: %v\n\n", err)
 		printUsage(stderr)
 		return 1
 	}
 
 	tokenString, err := GenerateToken(cfg)
 	if err != nil {
-		fmt.Fprintf(stderr, "Error generating token: %v\n", err)
+		_, _ = fmt.Fprintf(stderr, "Error generating token: %v\n", err)
 		return 1
 	}
 
-	fmt.Fprintln(stdout, tokenString)
+	_, _ = fmt.Fprintln(stdout, tokenString)
 	return 0
 }
 

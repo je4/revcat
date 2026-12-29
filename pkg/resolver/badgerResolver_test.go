@@ -15,14 +15,14 @@ func TestBadgerResolver_StoreAndLoadEntry(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create temp dir: %v", err)
 	}
-	defer os.RemoveAll(tempDir)
+	defer func() { _ = os.RemoveAll(tempDir) }()
 
 	opts := badger.DefaultOptions(tempDir).WithLoggingLevel(badger.ERROR)
 	db, err := badger.Open(opts)
 	if err != nil {
 		t.Fatalf("failed to open badger db: %v", err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 
 	logger := zerolog.Nop()
 	res := NewBadgerResolver(&logger, db)
@@ -68,14 +68,14 @@ func TestBadgerResolver_LoadMultipleEntries(t *testing.T) {
 	if err != nil {
 		t.Fatalf("failed to create temp dir: %v", err)
 	}
-	defer os.RemoveAll(tempDir)
+	defer func() { _ = os.RemoveAll(tempDir) }()
 
 	opts := badger.DefaultOptions(tempDir).WithLoggingLevel(badger.ERROR)
 	db, err := badger.Open(opts)
 	if err != nil {
 		t.Fatalf("failed to open badger db: %v", err)
 	}
-	defer db.Close()
+	defer func() { _ = db.Close() }()
 
 	logger := zerolog.Nop()
 	res := NewBadgerResolver(&logger, db)

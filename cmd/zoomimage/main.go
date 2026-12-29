@@ -9,7 +9,6 @@ import (
 	"encoding/json/v2"
 	"flag"
 	"fmt"
-	"github.com/elastic/elastic-transport-go/v8/elastictransport"
 	"github.com/elastic/go-elasticsearch/v8"
 	"github.com/elastic/go-elasticsearch/v8/typedapi/types"
 	"github.com/elastic/go-elasticsearch/v8/typedapi/types/enums/sortorder"
@@ -90,7 +89,7 @@ func main() {
 		if err != nil {
 			log.Panicf("cannot open logfile %s: %v", conf.LogFile, err)
 		}
-		defer fp.Close()
+		defer func() { _ = fp.Close() }()
 		out = fp
 	}
 
@@ -136,8 +135,6 @@ func main() {
 		// Retry up to 5 attempts
 		//
 		MaxRetries: 5,
-
-		Logger: &elastictransport.ColorLogger{Output: os.Stdout},
 		//		Transport: doer,
 	}
 	if conf.ElasticSearch.Debug {
@@ -168,9 +165,9 @@ func main() {
 	}
 	var sort = types.SortOptions{
 		SortOptions: map[string]types.FieldSort{
-			"_score": types.FieldSort{
+			"_score": {
 				Order: &sortorder.Desc},
-			"signature.keyword": types.FieldSort{
+			"signature.keyword": {
 				Order: &sortorder.Asc},
 		},
 	}
@@ -236,7 +233,7 @@ func main() {
 					if err != nil {
 						logger.Panic().Err(err).Msgf("cannot load url %s", msUrl)
 					}
-					defer resp.Body.Close()
+					defer func() { _ = resp.Body.Close() }()
 					if resp.StatusCode >= 300 {
 						logger.Error().Msgf("cannot get image: %v - %s", resp.StatusCode, resp.Status)
 						//return errors.New(fmt.Sprintf("cannot get image: %v - %s", resp.StatusCode, resp.Status))
@@ -309,20 +306,24 @@ func main() {
 	}
 	logger.Info().Msgf("encoding collage: %d x %d", intDx, intDy)
 	if err := png.Encode(fp, collage); err != nil {
-		fp.Close()
+		_ = fp.Close()
 		logger.Panic().Err(err).Msg("cannot encode collage png")
 	}
-	fp.Close()
+	if err := fp.Close(); err != nil {
+		logger.Panic().Err(err).Msg("cannot close collage file")
+	}
 
 	fp, err = os.Create(filepath.Join(conf.CollagePath, "collage.json"))
 	if err != nil {
 		logger.Panic().Err(err).Msg("cannot create collage json file")
 	}
 	if err := json.MarshalWrite(fp, positions); err != nil {
-		fp.Close()
+		_ = fp.Close()
 		logger.Panic().Err(err).Msg("cannot marshal json")
 	}
-	fp.Close()
+	if err := fp.Close(); err != nil {
+		logger.Panic().Err(err).Msg("cannot close collage json file")
+	}
 	fp, err = os.Create(filepath.Join(conf.CollagePath, "collage.jsonl"))
 	if err != nil {
 		logger.Panic().Err(err).Msg("cannot create collage jsonl file")
@@ -333,27 +334,31 @@ func main() {
 			"rects":     rects,
 		})
 		if err != nil {
-			fp.Close()
+			_ = fp.Close()
 			logger.Panic().Err(err).Msg("cannot marshal JSONL")
 		}
 		jsonBytes = append(jsonBytes, []byte("\n")...)
 		if _, err := fp.Write(jsonBytes); err != nil {
-			fp.Close()
+			_ = fp.Close()
 			logger.Panic().Msg("cannot store JSONL")
 		}
 	}
-	fp.Close()
+	if err := fp.Close(); err != nil {
+		logger.Panic().Err(err).Msg("cannot close collage jsonl file")
+	}
 	fp, err = os.Create(filepath.Join(conf.CollagePath, "signatures.txt"))
 	if err != nil {
 		logger.Panic().Err(err).Msg("cannot create signatures file")
 	}
-	for signature, _ := range positions {
+	for signature := range positions {
 		str := signature + "\n"
 		if _, err := fp.Write([]byte(str)); err != nil {
-			fp.Close()
+			_ = fp.Close()
 			logger.Panic().Err(err).Msg("cannot store signatures")
 		}
 	}
-	fp.Close()
+	if err := fp.Close(); err != nil {
+		logger.Panic().Err(err).Msg("cannot close signatures file")
+	}
 
 }

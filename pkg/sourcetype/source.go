@@ -69,7 +69,7 @@ func GUnzip(data string) (string, error) {
 	if err != nil {
 		return "", errors.Wrap(err, "cannot create gzip reader")
 	}
-	defer zr.Close()
+	defer func() { _ = zr.Close() }()
 	if _, err := io.Copy(&dest, zr); err != nil {
 		return "", errors.Wrap(err, "uncompress data")
 	}

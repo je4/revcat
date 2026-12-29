@@ -25,7 +25,7 @@ type mockResolver struct {
 	searchByClient map[string]*model.SearchResult
 }
 
-func (m *mockResolver) Search(ctx context.Context, searchType string, query string, facets []*model.InFacet, filter []*model.InFilter, vector []float64, first *int, size *int, cursor *string, sort []*model.SortField) (*model.SearchResult, error) {
+func (m *mockResolver) Search(ctx context.Context, _ string, _ string, _ []*model.InFacet, _ []*model.InFilter, _ []float64, _ *int, _ *int, _ *string, _ []*model.SortField) (*model.SearchResult, error) {
 	if m.err != nil {
 		return nil, m.err
 	}
@@ -41,15 +41,15 @@ func (m *mockResolver) Search(ctx context.Context, searchType string, query stri
 	return &model.SearchResult{}, nil
 }
 
-func (m *mockResolver) MediathekEntries(ctx context.Context, signatures []string) ([]*model.MediathekFullEntry, error) {
+func (m *mockResolver) MediathekEntries(_ context.Context, _ []string) ([]*model.MediathekFullEntry, error) {
 	return nil, m.err
 }
 
-func (m *mockResolver) ReferencesFull(ctx context.Context, obj *model.MediathekFullEntry) ([]*model.MediathekBaseEntry, error) {
+func (m *mockResolver) ReferencesFull(_ context.Context, _ *model.MediathekFullEntry) ([]*model.MediathekBaseEntry, error) {
 	return nil, m.err
 }
 
-func (m *mockResolver) LoadEntries(ctx context.Context, signatures []string) ([]sourcetype.SourceData, error) {
+func (m *mockResolver) LoadEntries(_ context.Context, signatures []string) ([]sourcetype.SourceData, error) {
 	if m.err != nil {
 		return nil, m.err
 	}
@@ -62,7 +62,7 @@ func (m *mockResolver) LoadEntries(ctx context.Context, signatures []string) ([]
 	return res, nil
 }
 
-func (m *mockResolver) StoreEntry(ctx context.Context, signature string, data *sourcetype.SourceData) error {
+func (m *mockResolver) StoreEntry(_ context.Context, signature string, data *sourcetype.SourceData) error {
 	if m.err != nil {
 		return m.err
 	}
@@ -73,7 +73,7 @@ func (m *mockResolver) StoreEntry(ctx context.Context, signature string, data *s
 	return nil
 }
 
-func (m *mockResolver) DeleteEntry(ctx context.Context, signature string) error {
+func (m *mockResolver) DeleteEntry(_ context.Context, signature string) error {
 	if m.err != nil {
 		return m.err
 	}

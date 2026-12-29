@@ -6,6 +6,9 @@ import (
 	"time"
 
 	"github.com/99designs/gqlgen/graphql/handler"
+	"github.com/99designs/gqlgen/graphql/handler/extension"
+	"github.com/99designs/gqlgen/graphql/handler/lru"
+	"github.com/99designs/gqlgen/graphql/handler/transport"
 	"github.com/99designs/gqlgen/graphql/playground"
 	"github.com/gin-gonic/gin"
 	"github.com/golang-jwt/jwt/v5"
@@ -13,6 +16,7 @@ import (
 	"github.com/je4/revcat/v2/pkg/resolver"
 	"github.com/je4/revcat/v2/tools/graph"
 	"github.com/je4/utils/v2/pkg/zLogger"
+	"github.com/vektah/gqlparser/v2/ast"
 )
 
 type groupClaims struct {
@@ -64,11 +68,23 @@ func graphqlAuthMiddleware(clientByApiKey map[string]*config.Client, logger zLog
 
 // graphqlHandler returns a Gin handler wrapping the gqlgen executable schema.
 func graphqlHandler(serverResolver resolver.Resolver, logger zLogger.ZLogger) gin.HandlerFunc {
-	h := handler.NewDefaultServer(
+	h := handler.New(
 		graph.NewExecutableSchema(
 			graph.Config{
 				Resolvers: graph.NewResolver(serverResolver, logger),
 			}))
+	h.AddTransport(transport.Websocket{
+		KeepAlivePingInterval: 10 * time.Second,
+	})
+	h.AddTransport(transport.Options{})
+	h.AddTransport(transport.GET{})
+	h.AddTransport(transport.POST{})
+	h.AddTransport(transport.MultipartForm{})
+	h.SetQueryCache(lru.New[*ast.QueryDocument](1000))
+	h.Use(extension.Introspection{})
+	h.Use(extension.AutomaticPersistedQuery{
+		Cache: lru.New[string](100),
+	})
 	return func(c *gin.Context) {
 		h.ServeHTTP(c.Writer, c.Request)
 	}

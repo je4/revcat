@@ -30,7 +30,7 @@ type badgerResolver struct {
 
 // LoadEntries reads and Brotli-decompresses SourceData entries for each
 // existing signature, silently skipping missing keys.
-func (b *badgerResolver) LoadEntries(ctx context.Context, signatures []string) ([]sourcetype.SourceData, error) {
+func (b *badgerResolver) LoadEntries(_ context.Context, signatures []string) ([]sourcetype.SourceData, error) {
 	var result = []sourcetype.SourceData{}
 	if err := b.db.View(func(txn *badger.Txn) error {
 		for _, signature := range signatures {
@@ -66,7 +66,7 @@ func (b *badgerResolver) LoadEntries(ctx context.Context, signatures []string) (
 }
 
 // Search is not implemented for badgerResolver and always returns an error.
-func (b *badgerResolver) Search(ctx context.Context, searchType string, query string, facets []*model.InFacet, filter []*model.InFilter, vector []float64, first *int, size *int, cursor *string, sort []*model.SortField) (*model.SearchResult, error) {
+func (b *badgerResolver) Search(_ context.Context, _ string, _ string, _ []*model.InFacet, _ []*model.InFilter, _ []float64, _ *int, _ *int, _ *string, _ []*model.SortField) (*model.SearchResult, error) {
 	return nil, errors.Errorf("badgerResolver::Search not implemented")
 }
 
@@ -154,7 +154,7 @@ func (b *badgerResolver) MediathekEntries(ctx context.Context, signatures []stri
 	return result, nil
 }
 
-func (b *badgerResolver) VectorSearch(ctx context.Context, vector []float64, facets []*model.InFacet, first *int, size *int, cursor *string) (*model.SearchResult, error) {
+func (b *badgerResolver) VectorSearch(_ context.Context, _ []float64, _ []*model.InFacet, _ *int, _ *int, _ *string) (*model.SearchResult, error) {
 	return nil, errors.Errorf("badgerResolver::VectorSearch not implemented")
 }
 
@@ -176,7 +176,7 @@ func (b *badgerResolver) ReferencesFull(ctx context.Context, obj *model.Mediathe
 
 // StoreEntry marshals data to JSON, compresses it with Brotli, and stores it
 // under signature (falling back to data.Signature if signature is empty).
-func (b *badgerResolver) StoreEntry(ctx context.Context, signature string, data *sourcetype.SourceData) error {
+func (b *badgerResolver) StoreEntry(_ context.Context, signature string, data *sourcetype.SourceData) error {
 	if signature == "" && data != nil {
 		signature = data.Signature
 	}
@@ -190,6 +190,7 @@ func (b *badgerResolver) StoreEntry(ctx context.Context, signature string, data 
 	buf := bytes.NewBuffer([]byte{})
 	bw := brotli.NewWriter(buf)
 	if _, err := bw.Write(rawJSON); err != nil {
+		_ = bw.Close()
 		return errors.Wrapf(err, "cannot brotli compress source %v", signature)
 	}
 	if err := bw.Close(); err != nil {
@@ -205,7 +206,7 @@ func (b *badgerResolver) StoreEntry(ctx context.Context, signature string, data 
 
 // DeleteEntry removes the entry stored under signature. Missing keys are
 // ignored without returning an error.
-func (b *badgerResolver) DeleteEntry(ctx context.Context, signature string) error {
+func (b *badgerResolver) DeleteEntry(_ context.Context, signature string) error {
 	if signature == "" {
 		return errors.New("signature is empty")
 	}

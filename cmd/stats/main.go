@@ -10,7 +10,6 @@ import (
 	"encoding/json/v2"
 	"flag"
 	"fmt"
-	"github.com/elastic/elastic-transport-go/v8/elastictransport"
 	"github.com/elastic/go-elasticsearch/v8"
 	"github.com/elastic/go-elasticsearch/v8/typedapi/types"
 	"github.com/elastic/go-elasticsearch/v8/typedapi/types/enums/sortorder"
@@ -19,7 +18,6 @@ import (
 	"github.com/je4/revcat/v2/pkg/sourcetype"
 	"github.com/je4/utils/v2/pkg/zLogger"
 	"github.com/rs/zerolog"
-	"image"
 	"io"
 	"io/fs"
 	"log"
@@ -31,16 +29,9 @@ import (
 	"strings"
 )
 
-const HEIGHT = 150
-
 var configfile = flag.String("config", "", "location of toml configuration file")
 var clientParam = flag.String("client", "performance", "client name")
 var csvFile = flag.String("csv", "", "location of csv file")
-
-type imgData struct {
-	signature string
-	img       image.Image
-}
 
 type LoggingHttpElasticClient struct {
 	c http.Client
@@ -97,7 +88,7 @@ func main() {
 		if err != nil {
 			log.Panicf("cannot open logfile %s: %v", conf.LogFile, err)
 		}
-		defer fp.Close()
+		defer func() { _ = fp.Close() }()
 		out = fp
 	}
 
@@ -143,8 +134,6 @@ func main() {
 		// Retry up to 5 attempts
 		//
 		MaxRetries: 5,
-
-		Logger: &elastictransport.ColorLogger{Output: os.Stdout},
 		//		Transport: doer,
 	}
 	if conf.ElasticSearch.Debug {
@@ -175,9 +164,9 @@ func main() {
 	}
 	var sort = types.SortOptions{
 		SortOptions: map[string]types.FieldSort{
-			"_score": types.FieldSort{
+			"_score": {
 				Order: &sortorder.Desc},
-			"signature.keyword": types.FieldSort{
+			"signature.keyword": {
 				Order: &sortorder.Asc},
 		},
 	}
@@ -255,15 +244,19 @@ func main() {
 		if err != nil {
 			logger.Panic().Err(err).Msgf("cannot create csv file %s", *csvFile)
 		}
-		defer csvFP.Close()
+		defer func() { _ = csvFP.Close() }()
 		writer := csv.NewWriter(csvFP)
 		defer writer.Flush()
-		writer.Write([]string{"collection", "documents", "images", "audio", "video", "pdf", "video length (min)", "audio length (min)"})
+		if err := writer.Write([]string{"collection", "documents", "images", "audio", "video", "pdf", "video length (min)", "audio length (min)"}); err != nil {
+			logger.Panic().Err(err).Msg("cannot write csv header")
+		}
 		for k, v := range stats {
 			if k == "total" {
 				continue
 			}
-			writer.Write([]string{k, fmt.Sprintf("%d", v.Documents), fmt.Sprintf("%d", v.Images), fmt.Sprintf("%d", v.Audio), fmt.Sprintf("%d", v.Video), fmt.Sprintf("%d", v.PDF), fmt.Sprintf("%d", v.VideoLength/(60)), fmt.Sprintf("%d", v.AudioLength/(60))})
+			if err := writer.Write([]string{k, fmt.Sprintf("%d", v.Documents), fmt.Sprintf("%d", v.Images), fmt.Sprintf("%d", v.Audio), fmt.Sprintf("%d", v.Video), fmt.Sprintf("%d", v.PDF), fmt.Sprintf("%d", v.VideoLength/(60)), fmt.Sprintf("%d", v.AudioLength/(60))}); err != nil {
+				logger.Panic().Err(err).Msg("cannot write csv row")
+			}
 		}
 	}
 	fmt.Printf("found %d documents\n", counter)

@@ -64,7 +64,7 @@ func (m *medUBCat) GetSource() string {
 	return ""
 }
 
-func (m *medUBCat) SetSource(source string) error {
+func (m *medUBCat) SetSource(_ string) error {
 	return nil
 }
 
@@ -283,7 +283,7 @@ func (m *medUBCat) SetMedia(media map[string]sourcetype.MediaList) error {
 	return nil
 }
 
-func (m *medUBCat) AddMedia(kind string, m2 sourcetype.Media) error {
+func (m *medUBCat) AddMedia(_ string, m2 sourcetype.Media) error {
 	if err := m.cast().AddMedia(&ubschema.Medias{
 		FileName: m2.Name,
 		Mimetype: m2.Mimetype,
@@ -357,7 +357,7 @@ func (m *medUBCat) GetUrl() string {
 	return ""
 }
 
-func (m *medUBCat) SetUrl(url string) error {
+func (m *medUBCat) SetUrl(_ string) error {
 	return nil
 }
 
@@ -571,7 +571,7 @@ func (m *medUBCat) GetQueries() []sourcetype.Query {
 	return nil
 }
 
-func (m *medUBCat) SetQueries(queries []sourcetype.Query) error {
+func (m *medUBCat) SetQueries(_ []sourcetype.Query) error {
 	return nil
 }
 
@@ -579,7 +579,7 @@ func (m *medUBCat) GetContentStr() string {
 	return ""
 }
 
-func (m *medUBCat) SetContentStr(contentStr string) error {
+func (m *medUBCat) SetContentStr(_ string) error {
 	return nil
 }
 
@@ -587,7 +587,7 @@ func (m *medUBCat) GetContentMime() string {
 	return ""
 }
 
-func (m *medUBCat) SetContentMime(contentMime string) error {
+func (m *medUBCat) SetContentMime(_ string) error {
 	return nil
 }
 
@@ -595,7 +595,7 @@ func (m *medUBCat) GetHasMedia() bool {
 	return len(m.GetMedia()) > 0
 }
 
-func (m *medUBCat) SetHasMedia(hasMedia bool) error {
+func (m *medUBCat) SetHasMedia(_ bool) error {
 	return nil
 }
 
@@ -608,7 +608,7 @@ func (m *medUBCat) GetMediatype() []string {
 	return types
 }
 
-func (m *medUBCat) SetMediatype(mediatype []string) error {
+func (m *medUBCat) SetMediatype(_ []string) error {
 	return nil
 }
 
@@ -616,7 +616,7 @@ func (m *medUBCat) GetDateAdded() time.Time {
 	return time.Time{}
 }
 
-func (m *medUBCat) SetDateAdded(dateAdded time.Time) error {
+func (m *medUBCat) SetDateAdded(_ time.Time) error {
 	return nil
 }
 
@@ -644,7 +644,7 @@ func (m *medUBCat) GetRights() string {
 	return ""
 }
 
-func (m *medUBCat) SetRights(rights string) error {
+func (m *medUBCat) SetRights(_ string) error {
 	return nil
 }
 
@@ -652,6 +652,6 @@ func (m *medUBCat) GetLicense() string {
 	return ""
 }
 
-func (m *medUBCat) SetLicense(license string) error {
+func (m *medUBCat) SetLicense(_ string) error {
 	return nil
 }
