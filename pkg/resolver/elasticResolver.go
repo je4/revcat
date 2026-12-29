@@ -296,7 +296,14 @@ func (r *ElasticResolver) Search(
 	}
 	var esAggs = map[string]types.Aggregations{}
 
+	seenExists := map[string]struct{}{}
 	for _, f := range filter {
+		if f.ExistsTerm != nil {
+			if _, ok := seenExists[f.ExistsTerm.Field]; ok {
+				continue
+			}
+			seenExists[f.ExistsTerm.Field] = struct{}{}
+		}
 		newFilter, err := createFilterQuery(f)
 		if err != nil {
 			return nil, errors.Wrapf(err, "cannot create filter query for %v", f)
@@ -310,14 +317,20 @@ func (r *ElasticResolver) Search(
 		if f.Query == nil {
 			continue
 		}
+		if f.Query.ExistsTerm != nil {
+			if _, ok := seenExists[f.Query.ExistsTerm.Field]; ok {
+				continue
+			}
+			seenExists[f.Query.ExistsTerm.Field] = struct{}{}
+		}
 		newFilter, err := createFilterQuery(f.Query)
 		if err != nil {
 			return nil, errors.Wrapf(err, "cannot create facet filter query for %v", f)
 		}
 		if newFilter != nil {
-			if f.Query.BoolTerm != nil && f.Query.BoolTerm.And {
+			if f.Query.ExistsTerm != nil {
 				esFilter = append(esFilter, *newFilter)
-			} else if f.Query.ExistsTerm != nil {
+			} else if f.Query.BoolTerm != nil && f.Query.BoolTerm.And {
 				esFilter = append(esFilter, *newFilter)
 			} else {
 				esPostFilter = append(esPostFilter, newFilter)
@@ -326,6 +339,7 @@ func (r *ElasticResolver) Search(
 	}
 	for _, f := range facets {
 		facetFilter := []*types.Query{}
+		seenFacetExists := map[string]struct{}{}
 		//aggInclude := []string{}
 		for _, f2 := range facets {
 			if f.Term != nil && f2.Term != nil && f2.Term.Name == f.Term.Name {
@@ -333,6 +347,12 @@ func (r *ElasticResolver) Search(
 			}
 			if f2.Query == nil {
 				continue
+			}
+			if f2.Query.ExistsTerm != nil {
+				if _, ok := seenFacetExists[f2.Query.ExistsTerm.Field]; ok {
+					continue
+				}
+				seenFacetExists[f2.Query.ExistsTerm.Field] = struct{}{}
 			}
 			newFilter, err := createFilterQuery(f2.Query)
 			if err != nil {

@@ -901,3 +901,84 @@ func TestEvaluateACL_CaseInsensitive(t *testing.T) {
 		t.Errorf("expected metaOK=true, contentOK=false, mediaProtected=true; got %v, %v, %v", metaOK2, contentOK2, mediaProtected2)
 	}
 }
+
+func TestElasticResolver_DeduplicateExistsFilters(t *testing.T) {
+	var body struct {
+		Query struct {
+			Bool struct {
+				Filter []map[string]any `json:"filter"`
+			} `json:"bool"`
+		} `json:"query"`
+		Aggs map[string]struct {
+			Filter *struct {
+				Bool struct {
+					Filter []map[string]any `json:"filter"`
+				} `json:"bool"`
+			} `json:"filter"`
+		} `json:"aggregations"`
+	}
+
+	elastic, err := elasticsearch.NewTypedClient(elasticsearch.Config{
+		Transport: searchCaptureTransport(func(req *http.Request) (*http.Response, error) {
+			if err := json.NewDecoder(req.Body).Decode(&body); err != nil {
+				t.Fatal(err)
+			}
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"X-Elastic-Product": []string{"Elasticsearch"}},
+				Body:       io.NopCloser(strings.NewReader(`{"hits":{"total":{"value":0,"relation":"eq"},"hits":[]}}`)),
+			}, nil
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client := &config.Client{Name: "test", Groups: []string{"global/guest"}}
+	r := NewElasticResolver(elastic, "test_index", []*config.Client{client}, nil, nil, nil)
+	ctx := context.WithValue(context.Background(), ContextKeyClient, client.Name)
+	ctx = context.WithValue(ctx, ContextKeyGroups, []string{"global/guest"})
+
+	filters := []*model.InFilter{
+		{ExistsTerm: &model.InFilterExistsTerm{Field: "signature"}},
+		{ExistsTerm: &model.InFilterExistsTerm{Field: "signature"}},
+	}
+	facets := []*model.InFacet{
+		{
+			Term:  &model.InFacetTerm{Name: "catalogs", Field: "catalog.keyword", Size: 10},
+			Query: &model.InFilter{ExistsTerm: &model.InFilterExistsTerm{Field: "signature"}},
+		},
+		{
+			Term:  &model.InFacetTerm{Name: "medias", Field: "mediatype.keyword", Size: 10},
+			Query: &model.InFilter{ExistsTerm: &model.InFilterExistsTerm{Field: "signature"}},
+		},
+		{
+			Term: &model.InFacetTerm{Name: "vocabulary", Field: "tags.keyword", Size: 10},
+		},
+	}
+
+	if _, err := r.Search(ctx, "all", "test", facets, filters, nil, nil, nil, nil); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	countExists := func(list []map[string]any, field string) int {
+		n := 0
+		for _, item := range list {
+			if ex, ok := item["exists"].(map[string]any); ok && ex["field"] == field {
+				n++
+			}
+		}
+		return n
+	}
+
+	if got := countExists(body.Query.Bool.Filter, "signature"); got != 1 {
+		t.Errorf("expected 1 exists(signature) in query.bool.filter, got %d (%+v)", got, body.Query.Bool.Filter)
+	}
+	vocabAgg, ok := body.Aggs["vocabulary"]
+	if !ok || vocabAgg.Filter == nil {
+		t.Fatalf("expected vocabulary agg with filter wrapper, got %+v", body.Aggs["vocabulary"])
+	}
+	if got := countExists(vocabAgg.Filter.Bool.Filter, "signature"); got != 1 {
+		t.Errorf("expected 1 exists(signature) in aggs.vocabulary.filter.bool.filter, got %d (%+v)", got, vocabAgg.Filter.Bool.Filter)
+	}
+}
