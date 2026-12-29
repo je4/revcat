@@ -88,7 +88,7 @@ sequenceDiagram
         MW->>MW: Set context "client" and default client.Groups
     else API key + JWT
         MW->>MW: validateJWT (HS256/384/512, exp, iat, jwtmaxage)
-        MW->>MW: Split claims.groups on ";" -> context "groups" & "client"
+        MW->>MW: Split claims.groups on semicolon to context "groups" & "client"
     end
     MW->>R: Execute GraphQL query
     R->>R: BuildBaseFilter(client, groups...)
@@ -147,7 +147,7 @@ flowchart TD
     BoolMust --> BoostShould[Add title^10 / persons.name^5 wildcard query -> esShould]
     QuerySplit -->|No| VecCheck
 
-    BoostShould --> VecCheck{len(vector) > 0 ?}
+    BoostShould --> VecCheck{"len(vector) > 0 ?"}
     VecCheck -->|Yes| VecScore[Append ScriptScore cosineSimilarity\non content_vector field]
     VecCheck -->|No| RoleBoost
 
