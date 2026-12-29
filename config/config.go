@@ -53,24 +53,27 @@ type ZoomConfig struct {
 	CollagePath     string              `toml:"collagepath"`
 }
 
-func LoadZoomConfig(fSys fs.FS, fp string, conf *ZoomConfig) error {
+func LoadConfig[T any](fSys fs.FS, fp, fallback string, conf *T) error {
 	if _, err := fs.Stat(fSys, fp); err != nil {
 		path, err := os.Getwd()
 		if err != nil {
 			return errors.Wrap(err, "cannot get current working directory")
 		}
 		fSys = os.DirFS(path)
-		fp = "zoomimage.toml"
+		fp = fallback
 	}
 	data, err := fs.ReadFile(fSys, fp)
 	if err != nil {
 		return errors.Wrapf(err, "cannot read file [%v] %s", fSys, fp)
 	}
-	_, err = toml.Decode(string(data), conf)
-	if err != nil {
+	if _, err := toml.Decode(string(data), conf); err != nil {
 		return errors.Wrapf(err, "error loading config file %v", fp)
 	}
 	return nil
+}
+
+func LoadZoomConfig(fSys fs.FS, fp string, conf *ZoomConfig) error {
+	return LoadConfig(fSys, fp, "zoomimage.toml", conf)
 }
 
 type RevCatConfig struct {
@@ -91,21 +94,5 @@ type RevCatConfig struct {
 }
 
 func LoadRevCatConfig(fSys fs.FS, fp string, conf *RevCatConfig) error {
-	if _, err := fs.Stat(fSys, fp); err != nil {
-		path, err := os.Getwd()
-		if err != nil {
-			return errors.Wrap(err, "cannot get current working directory")
-		}
-		fSys = os.DirFS(path)
-		fp = "revcat.toml"
-	}
-	data, err := fs.ReadFile(fSys, fp)
-	if err != nil {
-		return errors.Wrapf(err, "cannot read file [%v] %s", fSys, fp)
-	}
-	_, err = toml.Decode(string(data), conf)
-	if err != nil {
-		return errors.Wrapf(err, "error loading config file %v", fp)
-	}
-	return nil
+	return LoadConfig(fSys, fp, "revcat.toml", conf)
 }

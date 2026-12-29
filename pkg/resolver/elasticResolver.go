@@ -5,10 +5,10 @@ import (
 	json1 "encoding/json"
 	"encoding/json/v2"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
-	"time"
 
 	"emperror.dev/errors"
 	"github.com/bluele/gcache"
@@ -67,6 +67,18 @@ func NewElasticResolver(elastic *elasticsearch.TypedClient, index string, client
 	return r
 }
 
+type RecencyBoostTier struct {
+	ScaleDays  float64
+	OffsetDays float64
+	Decay      float64
+	Weight     float64
+}
+
+var DefaultRecencyBoostTiers = []RecencyBoostTier{
+	{ScaleDays: 30, OffsetDays: 0, Decay: 0.5, Weight: 0.15},
+	{ScaleDays: 335, OffsetDays: 30, Decay: 0.1, Weight: 0.10},
+}
+
 type ElasticResolver struct {
 	elastic       *elasticsearch.TypedClient
 	logger        zLogger.ZLogger
@@ -75,9 +87,6 @@ type ElasticResolver struct {
 	client        map[string]*config.Client
 	searchWeights map[string]float64
 	fieldWeights  map[string]map[string]float64
-	jwtKey        string
-	jwtAlgs       []string
-	jwtMaxAge     time.Duration
 }
 
 func BuildBaseFilter(client *config.Client, groups ...string) ([]types.Query, error) {
@@ -266,7 +275,9 @@ func (r *ElasticResolver) Search(
 		if err != nil {
 			return nil, errors.Wrapf(err, "cannot create filter query for %v", f)
 		}
-		esFilter = append(esFilter, *newFilter)
+		if newFilter != nil {
+			esFilter = append(esFilter, *newFilter)
+		}
 	}
 
 	for _, f := range facets {
@@ -291,7 +302,7 @@ func (r *ElasticResolver) Search(
 		facetFilter := []*types.Query{}
 		//aggInclude := []string{}
 		for _, f2 := range facets {
-			if f2.Term.Name == f.Term.Name {
+			if f.Term != nil && f2.Term != nil && f2.Term.Name == f.Term.Name {
 				continue
 			}
 			if f2.Query == nil {
@@ -516,10 +527,6 @@ func (r *ElasticResolver) Search(
 		})
 	}
 
-	if len(facets) > 0 {
-
-	}
-
 	searchRequest := &search.Request{}
 	if len(esAggs) > 0 {
 		searchRequest.Aggregations = esAggs
@@ -553,11 +560,7 @@ func (r *ElasticResolver) Search(
 	}
 
 	if len(fieldWeights) > 0 && query != "" && searchRequest.Query != nil {
-		fieldKeys := make([]string, 0, len(fieldWeights))
-		for k := range fieldWeights {
-			fieldKeys = append(fieldKeys, k)
-		}
-		slices.Sort(fieldKeys)
+		fieldKeys := slices.Sorted(maps.Keys(fieldWeights))
 
 		var scoreFunctions []types.FunctionScore
 		for _, fieldKey := range fieldKeys {
@@ -567,11 +570,7 @@ func (r *ElasticResolver) Search(
 			}
 			nestedPath, _, termField := parseFieldKey(fieldKey)
 
-			vals := make([]string, 0, len(valWeights))
-			for v := range valWeights {
-				vals = append(vals, v)
-			}
-			slices.Sort(vals)
+			vals := slices.Sorted(maps.Keys(valWeights))
 
 			for _, val := range vals {
 				weight := valWeights[val]
@@ -659,17 +658,23 @@ func (r *ElasticResolver) Search(
 				Weight: new(types.Float64(weight)),
 			}
 		}
+		functions := make([]types.FunctionScore, 0, len(DefaultRecencyBoostTiers)+1)
+		for _, tier := range DefaultRecencyBoostTiers {
+			functions = append(functions, dateBoost(
+				fmt.Sprintf("%.0fd", tier.ScaleDays),
+				fmt.Sprintf("%.0fd", tier.OffsetDays),
+				tier.Decay,
+				tier.Weight,
+			))
+		}
+		// Without a matching function Elasticsearch defaults to 1.
+		// This keeps the bonus at zero when dateadded is missing.
+		functions = append(functions, types.FunctionScore{Weight: new(types.Float64(0))})
 		// Add the recency bonus after any role weighting.
 		searchRequest.Query = &types.Query{
 			FunctionScore: &types.FunctionScoreQuery{
-				Query: searchRequest.Query,
-				Functions: []types.FunctionScore{
-					dateBoost("30d", "0d", 0.5, 0.15),
-					dateBoost("335d", "30d", 0.1, 0.10),
-					// Without a matching function Elasticsearch defaults to 1.
-					// This keeps the bonus at zero when dateadded is missing.
-					{Weight: new(types.Float64(0))},
-				},
+				Query:     searchRequest.Query,
+				Functions: functions,
 				ScoreMode: &functionscoremode.Sum,
 				BoostMode: &functionboostmode.Sum,
 			},
@@ -897,11 +902,13 @@ func (r *ElasticResolver) sourceToMediathekFullEntry(ctx context.Context, src *s
 		})
 	}
 	extra := src.GetExtra()
-	for key, val := range *extra {
-		entry.Extra = append(entry.Extra, &model.KeyValue{
-			Key:   key,
-			Value: val,
-		})
+	if extra != nil {
+		for key, val := range *extra {
+			entry.Extra = append(entry.Extra, &model.KeyValue{
+				Key:   key,
+				Value: val,
+			})
+		}
 	}
 	entry.Base.MediaVisible = mediaVisible
 	entry.Base.MediaProtected = mediaProtected
@@ -938,13 +945,13 @@ func (r *ElasticResolver) MediathekEntries(ctx context.Context, signatures []str
 	}
 
 	entries := make([]*model.MediathekFullEntry, 0)
-	var access = make(map[string]bool)
 	groups, err := stringsFromContext(ctx, "groups")
 	if err != nil {
 		return nil, errors.Wrap(err, "cannot get groups from context")
 	}
-	var mediaProtected = false
 	for _, doc := range docs {
+		access := make(map[string]bool)
+		mediaProtected := false
 		for t, acls := range doc.ACL {
 			t = strings.ToLower(t)
 			if t == "content" {
@@ -1011,8 +1018,8 @@ func (r *ElasticResolver) ReferencesFull(ctx context.Context, obj *model.Mediath
 	if err != nil {
 		return nil, errors.Wrap(err, "cannot get groups from context")
 	}
-	var access = make(map[string]bool)
 	for _, doc := range docs {
+		access := make(map[string]bool)
 		for t, acls := range doc.ACL {
 			for _, group := range groups {
 				if slices.Contains(acls, group) {

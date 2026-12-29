@@ -53,7 +53,6 @@ func (b *badgerResolver) LoadEntries(ctx context.Context, signatures []string) (
 			}); err != nil {
 				return err
 			}
-			return nil
 		}
 		return nil
 	}); err != nil {

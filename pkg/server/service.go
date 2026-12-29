@@ -38,35 +38,35 @@ func extractBearerToken(authString string, logger zLogger.ZLogger) (string, erro
 }
 
 func validateJWT[T jwt.Claims](tokenString, key string, claims T, maxAge time.Duration, logger zLogger.ZLogger) (T, error) {
-	token, err := jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token) (interface{}, error) {
+	token, err := jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token) (any, error) {
 		return []byte(key), nil
-	}, jwt.WithLeeway(5*time.Second), jwt.WithExpirationRequired(), jwt.WithIssuedAt())
+	}, jwt.WithValidMethods([]string{jwt.SigningMethodHS256.Alg(), jwt.SigningMethodHS384.Alg(), jwt.SigningMethodHS512.Alg()}), jwt.WithLeeway(5*time.Second), jwt.WithExpirationRequired(), jwt.WithIssuedAt())
 	if err != nil {
-		logger.Info().Err(err).Msgf("cannot parse token '%s'", tokenString)
-		return claims, fmt.Errorf("cannot parse token '%s': %w", tokenString, err)
+		logger.Info().Err(err).Msg("cannot parse token")
+		return claims, fmt.Errorf("cannot parse token: %w", err)
 	}
 	if !token.Valid {
-		logger.Info().Msgf("invalid token '%s'", tokenString)
-		return claims, fmt.Errorf("invalid token '%s'", tokenString)
+		logger.Info().Msg("invalid token")
+		return claims, errors.New("invalid token")
 	}
 	c, ok := token.Claims.(T)
 	if !ok {
-		logger.Info().Msgf("invalid claims '%s'", tokenString)
-		return claims, fmt.Errorf("invalid claims '%s'", tokenString)
+		logger.Info().Msg("invalid claims")
+		return claims, errors.New("invalid claims")
 	}
 	exp, err := c.GetExpirationTime()
 	if err != nil || exp == nil {
-		logger.Info().Err(err).Msgf("cannot get expiration time '%s'", tokenString)
-		return claims, fmt.Errorf("cannot get expiration time '%s': %v", tokenString, err)
+		logger.Info().Err(err).Msg("cannot get expiration time")
+		return claims, fmt.Errorf("cannot get expiration time: %w", err)
 	}
 	iat, err := c.GetIssuedAt()
 	if err != nil || iat == nil {
-		logger.Info().Err(err).Msgf("cannot get issued at time '%s'", tokenString)
-		return claims, fmt.Errorf("cannot get issued at time '%s': %v", tokenString, err)
+		logger.Info().Err(err).Msg("cannot get issued at time")
+		return claims, fmt.Errorf("cannot get issued at time: %w", err)
 	}
 	if maxAge > 0 && iat.Time.Add(maxAge).Before(exp.Time) {
-		logger.Info().Msgf("token '%s' has more lifetime than allowed (%s)", tokenString, maxAge.String())
-		return claims, fmt.Errorf("token '%s' has more lifetime than allowed (%s)", tokenString, maxAge.String())
+		logger.Info().Msgf("token has more lifetime than allowed (%s)", maxAge.String())
+		return claims, fmt.Errorf("token has more lifetime than allowed (%s)", maxAge.String())
 	}
 	return c, nil
 }
@@ -146,14 +146,14 @@ func (ctrl *Controller) Start() error {
 			fmt.Printf("starting server at http://%s/swagger/index.html\n", ctrl.localAddr)
 			if err := ctrl.srv.ListenAndServe(); !errors.Is(err, http.ErrServerClosed) {
 				// unexpected error. port in use?
-				fmt.Errorf("server on '%s' ended: %v", ctrl.localAddr, err)
+				ctrl.logger.Error().Err(err).Msgf("server on '%s' ended", ctrl.localAddr)
 			}
 		} else {
 			fmt.Printf("starting server at https://%s\n", ctrl.localAddr)
 			fmt.Printf("starting server at https://%s/swagger/index.html\n", ctrl.localAddr)
 			if err := ctrl.srv.ListenAndServeTLS("", ""); !errors.Is(err, http.ErrServerClosed) {
 				// unexpected error. port in use?
-				fmt.Errorf("server on '%s' ended: %v", ctrl.localAddr, err)
+				ctrl.logger.Error().Err(err).Msgf("server on '%s' ended", ctrl.localAddr)
 			}
 		}
 		// always returns error. ErrServerClosed on graceful close
@@ -163,5 +163,7 @@ func (ctrl *Controller) Start() error {
 }
 
 func (ctrl *Controller) Stop() error {
-	return ctrl.srv.Shutdown(context.Background())
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	return ctrl.srv.Shutdown(ctx)
 }

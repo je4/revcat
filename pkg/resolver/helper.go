@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
 
@@ -15,44 +16,33 @@ import (
 	"github.com/je4/revcat/v2/tools/graph/model"
 )
 
-func CheckJWTValid(tokenstring string, secret string, alg []string, maxAge time.Duration) (map[string]interface{}, error) {
-	token, err := jwt.Parse(tokenstring, func(token *jwt.Token) (interface{}, error) {
-		talg := token.Method.Alg()
-		algOK := false
-		for _, a := range alg {
-			if talg == a {
-				algOK = true
-				break
-			}
-		}
-		if !algOK {
-			return false, fmt.Errorf("unexpected signing method (allowed are %v): %v", alg, token.Header["alg"])
+func CheckJWTValid(tokenstring string, secret string, alg []string, maxAge time.Duration) (map[string]any, error) {
+	token, err := jwt.Parse(tokenstring, func(token *jwt.Token) (any, error) {
+		if !slices.Contains(alg, token.Method.Alg()) {
+			return nil, fmt.Errorf("unexpected signing method (allowed are %v): %v", alg, token.Header["alg"])
 		}
 
 		return []byte(secret), nil
-	}, jwt.WithExpirationRequired(), jwt.WithIssuedAt())
+	}, jwt.WithValidMethods(alg), jwt.WithExpirationRequired(), jwt.WithIssuedAt())
 	if err != nil {
-		return map[string]interface{}{}, fmt.Errorf("invalid token: %v", err)
+		return map[string]any{}, fmt.Errorf("invalid token: %w", err)
 	}
 
 	if claims, ok := token.Claims.(jwt.MapClaims); ok && token.Valid {
-		if !ok {
-			return map[string]interface{}{}, fmt.Errorf("cannot get claims from token %s", tokenstring)
-		}
 		iat, ok := claims["iat"].(float64)
 		if !ok {
-			return map[string]interface{}{}, fmt.Errorf("no iat claim in token")
+			return map[string]any{}, fmt.Errorf("no iat claim in token")
 		}
 		exp, ok := claims["exp"].(float64)
 		if !ok {
-			return map[string]interface{}{}, fmt.Errorf("no exp claim in token")
+			return map[string]any{}, fmt.Errorf("no exp claim in token")
 		}
 		if time.Unix(int64(iat), 0).Add(maxAge).Before(time.Unix(int64(exp), 0)) {
-			return map[string]interface{}{}, fmt.Errorf("token lifetime longer thant %v", maxAge)
+			return map[string]any{}, fmt.Errorf("token lifetime longer than %v", maxAge)
 		}
 		return claims, nil
 	}
-	return map[string]interface{}{}, fmt.Errorf("token %s not valid", tokenstring)
+	return map[string]any{}, errors.New("token not valid")
 }
 
 var nestedRegexp = regexp.MustCompile(`^\[([^\[\]]+)\]\.(.*)$`)
@@ -93,7 +83,7 @@ func createFilterQuery(filter *model.InFilter) (*types.Query, error) {
 				path := matches[1]
 				field := matches[2]
 				fullFieldName := fmt.Sprintf("%s.%s", path, field)
-				if regexp.MustCompile(`\.keyword$`).MatchString(field) {
+				if strings.HasSuffix(field, ".keyword") {
 					useMatch = false
 				}
 
@@ -119,7 +109,7 @@ func createFilterQuery(filter *model.InFilter) (*types.Query, error) {
 					},
 				}
 			} else {
-				if regexp.MustCompile(`\.keyword$`).MatchString(fieldName) {
+				if strings.HasSuffix(fieldName, ".keyword") {
 					useMatch = false
 				}
 				if useMatch {

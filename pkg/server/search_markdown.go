@@ -8,10 +8,12 @@ import (
 	"net/url"
 	"strconv"
 	"strings"
+	"sync"
 	"time"
 
 	"github.com/gin-gonic/gin"
 	"github.com/je4/revcat/v2/config"
+	"github.com/je4/revcat/v2/pkg/resolver"
 	"github.com/je4/revcat/v2/tools/graph/model"
 )
 
@@ -57,23 +59,15 @@ func calculateDateAddedBoost(dateAddedStr string, now time.Time) (float64, *time
 		diff = 0
 	}
 
-	decay1 := 0.5
-	scale1 := 30.0
-	weight1 := 0.15
-	score1 := weight1 * math.Exp((math.Log(decay1)/(scale1*scale1))*diff*diff)
-
-	decay2 := 0.1
-	scale2 := 335.0
-	weight2 := 0.10
-	var score2 float64
-	if diff <= 30.0 {
-		score2 = weight2
-	} else {
-		d2 := diff - 30.0
-		score2 = weight2 * math.Exp((math.Log(decay2)/(scale2*scale2))*d2*d2)
+	var totalBoost float64
+	for _, tier := range resolver.DefaultRecencyBoostTiers {
+		if diff <= tier.OffsetDays {
+			totalBoost += tier.Weight
+			continue
+		}
+		d := diff - tier.OffsetDays
+		totalBoost += tier.Weight * math.Exp((math.Log(tier.Decay)/(tier.ScaleDays*tier.ScaleDays))*d*d)
 	}
-
-	totalBoost := score1 + score2
 	return totalBoost, &t
 }
 
@@ -458,13 +452,6 @@ func (ctrl *Controller) searchMarkdown(c *gin.Context) {
 		rawQuery = strings.TrimSpace(c.Query("query"))
 	}
 
-	allowEmpty := true // strings.EqualFold(c.Query("allow_empty"), "true") || strings.EqualFold(c.Query("allowEmpty"), "true") || strings.EqualFold(c.Query("empty"), "true")
-
-	if rawQuery == "" && !allowEmpty {
-		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": "search query is required"})
-		return
-	}
-
 	clientName := c.DefaultQuery("client", "performance")
 	baselineName := c.DefaultQuery("baseline", "default_baseline")
 
@@ -475,19 +462,9 @@ func (ctrl *Controller) searchMarkdown(c *gin.Context) {
 	}
 
 	var groups []string
-	if groupsQuery := c.QueryArray("groups"); len(groupsQuery) > 0 {
-		for _, g := range groupsQuery {
-			for _, part := range strings.Split(g, ",") {
-				part = strings.TrimSpace(part)
-				if part != "" {
-					groups = append(groups, part)
-				}
-			}
-		}
-	} else if groupParam := c.Query("groups"); groupParam != "" {
-		for _, part := range strings.Split(groupParam, ",") {
-			part = strings.TrimSpace(part)
-			if part != "" {
+	for _, g := range c.QueryArray("groups") {
+		for _, part := range strings.Split(g, ",") {
+			if part = strings.TrimSpace(part); part != "" {
 				groups = append(groups, part)
 			}
 		}
@@ -499,33 +476,34 @@ func (ctrl *Controller) searchMarkdown(c *gin.Context) {
 	ctrl.logger.Info().Msgf("searchMarkdown: query=%q client=%s baseline=%s limit=%d groups=%v",
 		rawQuery, clientName, baselineName, limit, groups)
 
-	ctxTarget := context.WithValue(c.Request.Context(), "client", clientName)
-	ctxTarget = context.WithValue(ctxTarget, "groups", groups)
-
-	resTarget, err := ctrl.resolver.Search(
-		ctxTarget,
-		"all",
-		rawQuery,
-		nil, nil, nil, nil, &limit, nil, nil,
+	var (
+		resTarget, resBaseline *model.SearchResult
+		errTarget, errBaseline error
+		wg                     sync.WaitGroup
 	)
-	if err != nil {
-		ctrl.logger.Error().Err(err).Msgf("searchMarkdown: search failed for client %s: %v", clientName, err)
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	wg.Add(2)
+	go func() {
+		defer wg.Done()
+		ctxTarget := context.WithValue(c.Request.Context(), "client", clientName)
+		ctxTarget = context.WithValue(ctxTarget, "groups", groups)
+		resTarget, errTarget = ctrl.resolver.Search(ctxTarget, "all", rawQuery, nil, nil, nil, nil, &limit, nil, nil)
+	}()
+	go func() {
+		defer wg.Done()
+		ctxBaseline := context.WithValue(c.Request.Context(), "client", baselineName)
+		ctxBaseline = context.WithValue(ctxBaseline, "groups", groups)
+		resBaseline, errBaseline = ctrl.resolver.Search(ctxBaseline, "all", rawQuery, nil, nil, nil, nil, &limit, nil, nil)
+	}()
+	wg.Wait()
+
+	if errTarget != nil {
+		ctrl.logger.Error().Err(errTarget).Msgf("searchMarkdown: search failed for client %s: %v", clientName, errTarget)
+		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": errTarget.Error()})
 		return
 	}
-
-	ctxBaseline := context.WithValue(c.Request.Context(), "client", baselineName)
-	ctxBaseline = context.WithValue(ctxBaseline, "groups", groups)
-
-	resBaseline, err := ctrl.resolver.Search(
-		ctxBaseline,
-		"all",
-		rawQuery,
-		nil, nil, nil, nil, &limit, nil, nil,
-	)
-	if err != nil {
-		ctrl.logger.Error().Err(err).Msgf("searchMarkdown: search failed for baseline %s: %v", baselineName, err)
-		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
+	if errBaseline != nil {
+		ctrl.logger.Error().Err(errBaseline).Msgf("searchMarkdown: search failed for baseline %s: %v", baselineName, errBaseline)
+		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": errBaseline.Error()})
 		return
 	}
 

@@ -47,7 +47,6 @@ func graphqlAuthMiddleware(clientByApiKey map[string]*config.Client, logger zLog
 		claims, err := validateJWT(parts[1], string(client.JWTKey), &groupClaims{}, time.Duration(client.JWTMaxAge), logger)
 		if err != nil {
 			setContextValue(c, "error", err.Error())
-			c.Next()
 			return
 		}
 		groups := []string{}

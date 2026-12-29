@@ -1,6 +1,9 @@
 package resolver
 
-import "time"
+import (
+	"slices"
+	"time"
+)
 
 func NewGuestUser() *User {
 	return &User{
@@ -29,10 +32,5 @@ type User struct {
 }
 
 func (u User) inGroup(grp string) bool {
-	for _, g := range u.Groups {
-		if g == grp {
-			return true
-		}
-	}
-	return false
+	return slices.Contains(u.Groups, grp)
 }

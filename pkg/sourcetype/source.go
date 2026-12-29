@@ -8,7 +8,7 @@ import (
 	"io"
 	"time"
 
-	"github.com/pkg/errors"
+	"emperror.dev/errors"
 	"go.ub.unibas.ch/metastring/pkg/multilangString"
 )
 
@@ -53,6 +53,9 @@ func GUnzip(data string) (string, error) {
 	var src, dest bytes.Buffer
 
 	bytedata, err := base64.StdEncoding.DecodeString(data)
+	if err != nil {
+		return "", errors.Wrap(err, "cannot base64 decode data")
+	}
 	if _, err := src.Write(bytedata); err != nil {
 		return "", errors.Wrap(err, "cannot write data into buffer")
 	}
@@ -60,6 +63,7 @@ func GUnzip(data string) (string, error) {
 	if err != nil {
 		return "", errors.Wrap(err, "cannot create gzip reader")
 	}
+	defer zr.Close()
 	if _, err := io.Copy(&dest, zr); err != nil {
 		return "", errors.Wrap(err, "uncompress data")
 	}

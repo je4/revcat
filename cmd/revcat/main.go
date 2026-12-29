@@ -9,6 +9,7 @@
 package main
 
 import (
+	"context"
 	"crypto/tls"
 	"flag"
 	"fmt"
@@ -38,7 +39,7 @@ var configfile = flag.String("config", "", "location of toml configuration file"
 var local = flag.Bool("local", false, "run with local badger database")
 
 type LoggingHttpElasticClient struct {
-	c http.Client
+	rt http.RoundTripper
 }
 
 func (l LoggingHttpElasticClient) RoundTrip(request *http.Request) (*http.Response, error) {
@@ -48,7 +49,7 @@ func (l LoggingHttpElasticClient) RoundTrip(request *http.Request) (*http.Respon
 		fmt.Println(err)
 	}
 	fmt.Println("reqDump: " + string(requestDump))
-	return l.c.Do(request)
+	return l.rt.RoundTrip(request)
 }
 
 func main() {
@@ -93,7 +94,7 @@ func main() {
 
 	output := zerolog.ConsoleWriter{Out: out, TimeFormat: time.RFC3339}
 	_logger := zerolog.New(out).With().Timestamp().Logger().Output(output)
-	_logger.Level(zLogger.LogLevel(conf.LogLevel))
+	_logger = _logger.Level(zLogger.LogLevel(conf.LogLevel))
 	var logger zLogger.ZLogger = &_logger
 
 	elasticConfig := elasticsearch.Config{
@@ -112,19 +113,15 @@ func main() {
 		//		Transport: doer,
 	}
 	if conf.ElasticSearch.Debug {
-		doer := LoggingHttpElasticClient{
-			c: http.Client{
-				// Load a trusted CA here, if running in production
-				Transport: &http.Transport{
-					TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
-				},
+		elasticConfig.Transport = LoggingHttpElasticClient{
+			rt: &http.Transport{
+				TLSClientConfig: &tls.Config{InsecureSkipVerify: true},
 			},
 		}
-		elasticConfig.Transport = doer
 	}
 	elastic, err := elasticsearch.NewTypedClient(elasticConfig)
 	if err != nil {
-		logger.Fatal().Err(err)
+		logger.Fatal().Err(err).Msg("cannot create elasticsearch client")
 	}
 
 	var cert *tls.Certificate
@@ -169,11 +166,11 @@ func main() {
 	ctrl := server.NewController(conf.LocalAddr, conf.ExternalAddr, cert, serverResolver, conf.Client, conf.SyncJWTKey.String(), logger)
 	ctrl.Start()
 
-	done := make(chan os.Signal, 1)
-	signal.Notify(done, syscall.SIGINT, syscall.SIGTERM, syscall.SIGKILL)
+	ctx, stop := signal.NotifyContext(context.Background(), syscall.SIGINT, syscall.SIGTERM)
+	defer stop()
 	fmt.Println("press ctrl+c to stop server")
-	s := <-done
-	fmt.Println("got signal:", s)
+	<-ctx.Done()
+	fmt.Println("shutting down server...")
 
 	if err := ctrl.Stop(); err != nil {
 		logger.Fatal().Msgf("cannot stop server: %v", err)

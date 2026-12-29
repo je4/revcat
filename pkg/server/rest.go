@@ -1,7 +1,6 @@
 package server
 
 import (
-	"context"
 	"net/http"
 	"time"
 
@@ -48,7 +47,7 @@ func restAuthMiddleware(syncJWTKey string, logger zLogger.ZLogger) gin.HandlerFu
 func (ctrl *Controller) getSignature(c *gin.Context) {
 	signature := c.Param("signature")
 	ctrl.logger.Info().Msgf("getSignature: signature=%s", signature)
-	entries, err := ctrl.resolver.LoadEntries(context.Background(), []string{signature})
+	entries, err := ctrl.resolver.LoadEntries(c.Request.Context(), []string{signature})
 	if err != nil {
 		ctrl.logger.Error().Err(err).Msgf("getSignature: signature=%s", signature)
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
@@ -83,7 +82,7 @@ func (ctrl *Controller) updateSignature(c *gin.Context) {
 		c.AbortWithStatusJSON(http.StatusBadRequest, gin.H{"error": err.Error()})
 		return
 	}
-	if err := ctrl.resolver.StoreEntry(context.Background(), signature, data); err != nil {
+	if err := ctrl.resolver.StoreEntry(c.Request.Context(), signature, data); err != nil {
 		ctrl.logger.Error().Err(err).Msgf("updateSignature: signature=%s", signature)
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return
@@ -104,7 +103,7 @@ func (ctrl *Controller) updateSignature(c *gin.Context) {
 func (ctrl *Controller) deleteSignature(c *gin.Context) {
 	signature := c.Param("signature")
 	ctrl.logger.Info().Msgf("deleteSignature: signature=%s", signature)
-	if err := ctrl.resolver.DeleteEntry(context.Background(), signature); err != nil {
+	if err := ctrl.resolver.DeleteEntry(c.Request.Context(), signature); err != nil {
 		ctrl.logger.Error().Err(err).Msgf("deleteSignature: signature=%s", signature)
 		c.AbortWithStatusJSON(http.StatusInternalServerError, gin.H{"error": err.Error()})
 		return

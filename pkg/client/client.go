@@ -172,8 +172,7 @@ func (c *client) parseResponseError(resp *http.Response) error {
 	}
 }
 
-// GetItem retrieves a catalog entry by its signature.
-func (c *client) GetItem(ctx context.Context, signature string) (*sourcetype.SourceData, error) {
+func (c *client) doRequest(ctx context.Context, method, signature, accept string, body any) (*http.Response, error) {
 	if signature == "" {
 		return nil, ErrEmptySignature
 	}
@@ -183,29 +182,52 @@ func (c *client) GetItem(ctx context.Context, signature string) (*sourcetype.Sou
 		return nil, errors.Wrap(err, "failed to construct item URL")
 	}
 
-	req, err := http.NewRequestWithContext(ctx, http.MethodGet, reqURL, nil)
+	var bodyReader io.Reader
+	if body != nil {
+		bodyBytes, err := json.Marshal(body)
+		if err != nil {
+			return nil, errors.Wrap(err, "failed to marshal item data")
+		}
+		bodyReader = bytes.NewReader(bodyBytes)
+	}
+
+	req, err := http.NewRequestWithContext(ctx, method, reqURL, bodyReader)
 	if err != nil {
 		return nil, errors.Wrap(err, "failed to create HTTP request")
 	}
 
-	req.Header.Set("Accept", "application/json")
+	if body != nil {
+		req.Header.Set("Content-Type", "application/json")
+	}
+	req.Header.Set("Accept", accept)
 	if err := c.applyHeaders(req); err != nil {
 		return nil, err
 	}
 
 	if c.logger != nil {
-		c.logger.Debug().Msgf("GET %s", reqURL)
+		c.logger.Debug().Msgf("%s %s", method, reqURL)
 	}
 
 	resp, err := c.httpClient.Do(req)
 	if err != nil {
-		return nil, errors.Wrapf(err, "failed to execute GET %s", reqURL)
+		return nil, errors.Wrapf(err, "failed to execute %s %s", method, reqURL)
 	}
-	defer resp.Body.Close()
 
 	if resp.StatusCode != http.StatusOK {
+		defer resp.Body.Close()
 		return nil, c.parseResponseError(resp)
 	}
+
+	return resp, nil
+}
+
+// GetItem retrieves a catalog entry by its signature.
+func (c *client) GetItem(ctx context.Context, signature string) (*sourcetype.SourceData, error) {
+	resp, err := c.doRequest(ctx, http.MethodGet, signature, "application/json", nil)
+	if err != nil {
+		return nil, err
+	}
+	defer resp.Body.Close()
 
 	var data sourcetype.SourceData
 	if err := json.NewDecoder(resp.Body).Decode(&data); err != nil {
@@ -217,47 +239,15 @@ func (c *client) GetItem(ctx context.Context, signature string) (*sourcetype.Sou
 
 // UpdateItem creates or updates a catalog entry by its signature.
 func (c *client) UpdateItem(ctx context.Context, signature string, data *sourcetype.SourceData) error {
-	if signature == "" {
-		return ErrEmptySignature
-	}
 	if data == nil {
 		return ErrNilData
 	}
 
-	reqURL, err := c.itemURL(signature)
+	resp, err := c.doRequest(ctx, http.MethodPost, signature, "text/plain, application/json", data)
 	if err != nil {
-		return errors.Wrap(err, "failed to construct item URL")
-	}
-
-	bodyBytes, err := json.Marshal(data)
-	if err != nil {
-		return errors.Wrap(err, "failed to marshal item data")
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodPost, reqURL, bytes.NewReader(bodyBytes))
-	if err != nil {
-		return errors.Wrap(err, "failed to create HTTP request")
-	}
-
-	req.Header.Set("Content-Type", "application/json")
-	req.Header.Set("Accept", "text/plain, application/json")
-	if err := c.applyHeaders(req); err != nil {
 		return err
 	}
-
-	if c.logger != nil {
-		c.logger.Debug().Msgf("POST %s", reqURL)
-	}
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return errors.Wrapf(err, "failed to execute POST %s", reqURL)
-	}
 	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return c.parseResponseError(resp)
-	}
 
 	_, _ = io.Copy(io.Discard, resp.Body)
 	return nil
@@ -265,38 +255,11 @@ func (c *client) UpdateItem(ctx context.Context, signature string, data *sourcet
 
 // DeleteItem deletes a catalog entry by its signature.
 func (c *client) DeleteItem(ctx context.Context, signature string) error {
-	if signature == "" {
-		return ErrEmptySignature
-	}
-
-	reqURL, err := c.itemURL(signature)
+	resp, err := c.doRequest(ctx, http.MethodDelete, signature, "text/plain, application/json", nil)
 	if err != nil {
-		return errors.Wrap(err, "failed to construct item URL")
-	}
-
-	req, err := http.NewRequestWithContext(ctx, http.MethodDelete, reqURL, nil)
-	if err != nil {
-		return errors.Wrap(err, "failed to create HTTP request")
-	}
-
-	req.Header.Set("Accept", "text/plain, application/json")
-	if err := c.applyHeaders(req); err != nil {
 		return err
 	}
-
-	if c.logger != nil {
-		c.logger.Debug().Msgf("DELETE %s", reqURL)
-	}
-
-	resp, err := c.httpClient.Do(req)
-	if err != nil {
-		return errors.Wrapf(err, "failed to execute DELETE %s", reqURL)
-	}
 	defer resp.Body.Close()
-
-	if resp.StatusCode != http.StatusOK {
-		return c.parseResponseError(resp)
-	}
 
 	_, _ = io.Copy(io.Discard, resp.Body)
 	return nil

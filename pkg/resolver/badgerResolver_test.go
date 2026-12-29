@@ -62,3 +62,40 @@ func TestBadgerResolver_StoreAndLoadEntry(t *testing.T) {
 		t.Fatalf("expected 0 entries after delete, got %d", len(entriesAfterDelete))
 	}
 }
+
+func TestBadgerResolver_LoadMultipleEntries(t *testing.T) {
+	tempDir, err := os.MkdirTemp("", "badger-multi-test-*")
+	if err != nil {
+		t.Fatalf("failed to create temp dir: %v", err)
+	}
+	defer os.RemoveAll(tempDir)
+
+	opts := badger.DefaultOptions(tempDir).WithLoggingLevel(badger.ERROR)
+	db, err := badger.Open(opts)
+	if err != nil {
+		t.Fatalf("failed to open badger db: %v", err)
+	}
+	defer db.Close()
+
+	logger := zerolog.Nop()
+	res := NewBadgerResolver(&logger, db)
+	ctx := context.Background()
+
+	sigs := []string{"sig-1", "sig-2", "sig-3"}
+	for _, sig := range sigs {
+		if err := res.StoreEntry(ctx, sig, &sourcetype.SourceData{
+			Signature: sig,
+			Source:    "src-" + sig,
+		}); err != nil {
+			t.Fatalf("StoreEntry(%s) failed: %v", sig, err)
+		}
+	}
+
+	entries, err := res.LoadEntries(ctx, []string{"sig-1", "missing", "sig-2", "sig-3"})
+	if err != nil {
+		t.Fatalf("LoadEntries failed: %v", err)
+	}
+	if len(entries) != 3 {
+		t.Fatalf("expected 3 entries, got %d", len(entries))
+	}
+}
