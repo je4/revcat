@@ -31,6 +31,8 @@ func truncateString(s string, maxLen int) string {
 	return string(runes[:maxLen-2]) + ".."
 }
 
+// calculateDateAddedBoost mirrors the tiered Gaussian recency boost applied
+// by ElasticResolver when a client has AddedBoost enabled.
 func calculateDateAddedBoost(dateAddedStr string, now time.Time) (float64, *time.Time) {
 	if dateAddedStr == "" {
 		return 0.0, nil

@@ -1,3 +1,6 @@
+// Command stats scans Elasticsearch documents matching a client's base filter
+// and reports per-collection document counts, media counts, and total
+// audio/video durations to stdout and an optional CSV file.
 package main
 
 import (

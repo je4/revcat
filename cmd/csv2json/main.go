@@ -1,3 +1,5 @@
+// Command csv2json converts data/thema_label.csv into a hierarchical JSON tree
+// written to data/thema_label.json.
 package main
 
 import (

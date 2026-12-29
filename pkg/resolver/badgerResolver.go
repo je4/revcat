@@ -14,6 +14,8 @@ import (
 	"github.com/je4/utils/v2/pkg/zLogger"
 )
 
+// NewBadgerResolver returns a Resolver backed by a local BadgerDB database
+// storing Brotli-compressed JSON SourceData entries keyed by signature.
 func NewBadgerResolver(logger zLogger.ZLogger, db *badger.DB) Resolver {
 	return &badgerResolver{
 		logger: logger,
@@ -26,6 +28,8 @@ type badgerResolver struct {
 	db     *badger.DB
 }
 
+// LoadEntries reads and Brotli-decompresses SourceData entries for each
+// existing signature, silently skipping missing keys.
 func (b *badgerResolver) LoadEntries(ctx context.Context, signatures []string) ([]sourcetype.SourceData, error) {
 	var result = []sourcetype.SourceData{}
 	if err := b.db.View(func(txn *badger.Txn) error {
@@ -61,6 +65,7 @@ func (b *badgerResolver) LoadEntries(ctx context.Context, signatures []string) (
 	return result, nil
 }
 
+// Search is not implemented for badgerResolver and always returns an error.
 func (b *badgerResolver) Search(ctx context.Context, searchType string, query string, facets []*model.InFacet, filter []*model.InFilter, vector []float64, first *int, size *int, cursor *string, sort []*model.SortField) (*model.SearchResult, error) {
 	return nil, errors.Errorf("badgerResolver::Search not implemented")
 }
@@ -169,6 +174,8 @@ func (b *badgerResolver) ReferencesFull(ctx context.Context, obj *model.Mediathe
 	return result, nil
 }
 
+// StoreEntry marshals data to JSON, compresses it with Brotli, and stores it
+// under signature (falling back to data.Signature if signature is empty).
 func (b *badgerResolver) StoreEntry(ctx context.Context, signature string, data *sourcetype.SourceData) error {
 	if signature == "" && data != nil {
 		signature = data.Signature
@@ -196,6 +203,8 @@ func (b *badgerResolver) StoreEntry(ctx context.Context, signature string, data 
 	return nil
 }
 
+// DeleteEntry removes the entry stored under signature. Missing keys are
+// ignored without returning an error.
 func (b *badgerResolver) DeleteEntry(ctx context.Context, signature string) error {
 	if signature == "" {
 		return errors.New("signature is empty")

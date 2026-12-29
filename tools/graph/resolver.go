@@ -1,3 +1,5 @@
+// Package graph contains the gqlgen-generated GraphQL schema execution layer
+// and thin resolver delegations backed by pkg/resolver.
 package graph
 
 import (
@@ -9,6 +11,7 @@ import (
 //
 // It serves as dependency injection for your app, add any dependencies you require here.
 
+// NewResolver constructs the root GraphQL Resolver delegating to serverResolver.
 func NewResolver(serverResolver resolver.Resolver, logger zLogger.ZLogger) *Resolver {
 	r := &Resolver{
 		logger:         logger,
@@ -17,6 +20,7 @@ func NewResolver(serverResolver resolver.Resolver, logger zLogger.ZLogger) *Reso
 	return r
 }
 
+// Resolver holds dependencies injected into generated GraphQL field resolvers.
 type Resolver struct {
 	serverResolver resolver.Resolver
 	//	elastic     *elasticsearch.TypedClient

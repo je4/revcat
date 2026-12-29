@@ -10,6 +10,8 @@ import (
 	"github.com/je4/utils/v2/pkg/zLogger"
 )
 
+// restAuthMiddleware enforces Bearer JWT authentication on all /rest/* routes
+// using the shared syncJWTKey and a maximum token lifetime of 4 hours.
 func restAuthMiddleware(syncJWTKey string, logger zLogger.ZLogger) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		authString := c.Request.Header.Get("Authorization")

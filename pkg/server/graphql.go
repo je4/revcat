@@ -20,6 +20,9 @@ type groupClaims struct {
 	jwt.RegisteredClaims
 }
 
+// graphqlAuthMiddleware authenticates GraphQL requests using either
+// "Bearer <apikey>" (default client groups) or "Bearer <apikey>.<jwt>"
+// (groups overridden by the JWT's semicolon-separated "groups" claim).
 func graphqlAuthMiddleware(clientByApiKey map[string]*config.Client, logger zLogger.ZLogger) gin.HandlerFunc {
 	return func(c *gin.Context) {
 		tokenString, err := extractBearerToken(c.Request.Header.Get("Authorization"), logger)
@@ -59,6 +62,7 @@ func graphqlAuthMiddleware(clientByApiKey map[string]*config.Client, logger zLog
 	}
 }
 
+// graphqlHandler returns a Gin handler wrapping the gqlgen executable schema.
 func graphqlHandler(serverResolver resolver.Resolver, logger zLogger.ZLogger) gin.HandlerFunc {
 	h := handler.NewDefaultServer(
 		graph.NewExecutableSchema(
@@ -70,7 +74,7 @@ func graphqlHandler(serverResolver resolver.Resolver, logger zLogger.ZLogger) gi
 	}
 }
 
-// Defining the Playground handler
+// playgroundHandler serves the interactive GraphQL Playground at /graphql/.
 func playgroundHandler() gin.HandlerFunc {
 	h := playground.Handler("GraphQL", "/graphql")
 	return func(c *gin.Context) {

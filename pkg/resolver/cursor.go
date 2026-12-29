@@ -7,6 +7,7 @@ import (
 	emperrors "emperror.dev/errors"
 )
 
+// NewCursor constructs a pagination cursor for the given offset and page size.
 func NewCursor(from, size int) *cursor {
 	return &cursor{
 		From: from,
@@ -14,6 +15,7 @@ func NewCursor(from, size int) *cursor {
 	}
 }
 
+// DecodeCursor parses a Base64-encoded JSON pagination cursor string.
 func DecodeCursor(s string) (*cursor, error) {
 	cCursor, err := base64.StdEncoding.DecodeString(s)
 	if err != nil {
@@ -31,6 +33,7 @@ type cursor struct {
 	Size int `json:"size"`
 }
 
+// Encode serializes the cursor as a Base64-encoded JSON string.
 func (c *cursor) Encode() (string, error) {
 	jCursor, err := json.Marshal(c)
 	if err != nil {

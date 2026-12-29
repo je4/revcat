@@ -1,3 +1,6 @@
+// Command scripter queries Elasticsearch for public zotero2-2486551* records
+// and emits SQL UPDATE statements to mark their corresponding mediaserver
+// master rows as public.
 package main
 
 import (

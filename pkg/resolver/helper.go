@@ -16,6 +16,9 @@ import (
 	"github.com/je4/revcat/v2/tools/graph/model"
 )
 
+// CheckJWTValid parses and validates a JWT against secret, allowed signing
+// algorithms, required exp/iat claims, and maxAge lifetime, returning the map
+// claims on success.
 func CheckJWTValid(tokenstring string, secret string, alg []string, maxAge time.Duration) (map[string]any, error) {
 	token, err := jwt.Parse(tokenstring, func(token *jwt.Token) (any, error) {
 		if !slices.Contains(alg, token.Method.Alg()) {
@@ -47,6 +50,8 @@ func CheckJWTValid(tokenstring string, secret string, alg []string, maxAge time.
 
 var nestedRegexp = regexp.MustCompile(`^\[([^\[\]]+)\]\.(.*)$`)
 
+// parseFieldKey parses an optional bracketed nested path (e.g.
+// "[persons].role") into nestedPath, fullFieldName, and a ".keyword" termField.
 func parseFieldKey(fieldKey string) (nestedPath string, fullFieldName string, termField string) {
 	matches := nestedRegexp.FindStringSubmatch(fieldKey)
 	if len(matches) == 3 {
@@ -301,6 +306,7 @@ func sourceToMediathekBaseEntry(src *sourcetype.SourceData) *model.MediathekBase
 	return entry
 }
 
+// GetClaim extracts a string claim by name from a decoded JWT claim map.
 func GetClaim(claim map[string]interface{}, name string) (string, error) {
 	val, ok := claim[name]
 	if !ok {

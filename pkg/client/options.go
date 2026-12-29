@@ -7,6 +7,7 @@ import (
 	"github.com/je4/utils/v2/pkg/zLogger"
 )
 
+// Option configures a Client instance created by New.
 type Option func(*client)
 
 // WithHTTPClient sets a custom http.Client.

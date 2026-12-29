@@ -1,3 +1,6 @@
+// Command revcat runs the RevCat HTTPS/TLS server exposing the GraphQL API,
+// REST CRUD API, Markdown search-ranking evaluator, and Swagger UI.
+//
 // @title          RevCat REST API
 // @version        2.0
 // @description    RevCat Catalog and Item Resolver REST API.

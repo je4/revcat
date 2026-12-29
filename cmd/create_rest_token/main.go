@@ -1,3 +1,5 @@
+// Command create_rest_token generates an HS256-signed Bearer JWT for
+// authenticating against the RevCat REST API (maximum lifetime: 4h).
 package main
 
 import (

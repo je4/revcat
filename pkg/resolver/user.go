@@ -5,6 +5,8 @@ import (
 	"time"
 )
 
+// NewGuestUser returns a default unauthenticated User belonging to global/guest
+// with a 24-hour expiration window.
 func NewGuestUser() *User {
 	return &User{
 		Id:        "0",
@@ -19,6 +21,7 @@ func NewGuestUser() *User {
 	}
 }
 
+// User represents an authenticated or guest caller and their ACL group memberships.
 type User struct {
 	Id        string    `json:"Id"`
 	Groups    []string  `json:"Groups"`

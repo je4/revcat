@@ -1,3 +1,5 @@
+// Package config defines TOML configuration structures and loaders for RevCat
+// services and CLI utilities.
 package config
 
 import (
@@ -9,15 +11,20 @@ import (
 	"github.com/je4/utils/v2/pkg/config"
 )
 
+// ClientOrQuery matches documents where Field contains any of Values.
 type ClientOrQuery struct {
 	Field  string   `toml:"field"`
 	Values []string `toml:"values"`
 }
 
+// ClientANDQuery groups OR conditions that are combined with logical AND in a
+// client's mandatory base filter.
 type ClientANDQuery struct {
 	OR []ClientOrQuery `toml:"or"`
 }
 
+// Client configures authentication, ACL defaults, base filtering, and search
+// ranking weights for an individual GraphQL consumer.
 type Client struct {
 	Name           string                        `toml:"name"`
 	Apikey         config.EnvString              `toml:"apikey"`
@@ -32,6 +39,8 @@ type Client struct {
 	ContentWeights map[string]float64            `toml:"contentweights"`
 }
 
+// ElasticSearchConfig configures the Elasticsearch connection and global
+// ranking weight defaults.
 type ElasticSearchConfig struct {
 	Endpoint      []string                      `toml:"endpoint"`
 	Index         string                        `toml:"index"`
@@ -41,6 +50,8 @@ type ElasticSearchConfig struct {
 	FieldWeights  map[string]map[string]float64 `toml:"fieldweights"`
 }
 
+// ZoomConfig holds TOML settings used by the collage generator (cmd/zoomimage)
+// and statistics utility (cmd/stats).
 type ZoomConfig struct {
 	LogFile         string              `toml:"logfile"`
 	LogLevel        string              `toml:"loglevel"`
@@ -53,6 +64,9 @@ type ZoomConfig struct {
 	CollagePath     string              `toml:"collagepath"`
 }
 
+// LoadConfig decodes a TOML configuration file from fSys into conf.
+// If fp does not exist in fSys, it falls back to reading fallback from the
+// current working directory.
 func LoadConfig[T any](fSys fs.FS, fp, fallback string, conf *T) error {
 	if _, err := fs.Stat(fSys, fp); err != nil {
 		path, err := os.Getwd()
@@ -72,10 +86,14 @@ func LoadConfig[T any](fSys fs.FS, fp, fallback string, conf *T) error {
 	return nil
 }
 
+// LoadZoomConfig loads a ZoomConfig from fSys, falling back to zoomimage.toml
+// in the current working directory.
 func LoadZoomConfig(fSys fs.FS, fp string, conf *ZoomConfig) error {
 	return LoadConfig(fSys, fp, "zoomimage.toml", conf)
 }
 
+// RevCatConfig holds runtime configuration for the main RevCat server and
+// snapshot builder CLI.
 type RevCatConfig struct {
 	LocalAddr    string `toml:"localaddr"`
 	ExternalAddr string `toml:"externaladdr"`
@@ -93,6 +111,8 @@ type RevCatConfig struct {
 	SyncJWTKey config.EnvString `toml:"syncjwtkey"`
 }
 
+// LoadRevCatConfig loads a RevCatConfig from fSys, falling back to revcat.toml
+// in the current working directory.
 func LoadRevCatConfig(fSys fs.FS, fp string, conf *RevCatConfig) error {
 	return LoadConfig(fSys, fp, "revcat.toml", conf)
 }

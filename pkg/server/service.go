@@ -1,3 +1,5 @@
+// Package server hosts the Gin HTTP/TLS controller exposing the RevCat GraphQL
+// API, REST CRUD API, Markdown search-ranking evaluator, and Swagger UI.
 package server
 
 import (
@@ -25,6 +27,8 @@ func setContextValue(c *gin.Context, key string, val any) {
 	c.Request = c.Request.WithContext(ctx)
 }
 
+// extractBearerToken parses the token portion of an "Authorization: Bearer <token>"
+// header value.
 func extractBearerToken(authString string, logger zLogger.ZLogger) (string, error) {
 	if authString == "" {
 		logger.Info().Msg("no authorization header")
@@ -37,6 +41,8 @@ func extractBearerToken(authString string, logger zLogger.ZLogger) (string, erro
 	return authString[7:], nil
 }
 
+// validateJWT verifies an HMAC-signed JWT (HS256/HS384/HS512) with required exp
+// and iat claims, a 5-second clock leeway, and an optional maximum lifetime.
 func validateJWT[T jwt.Claims](tokenString, key string, claims T, maxAge time.Duration, logger zLogger.ZLogger) (T, error) {
 	token, err := jwt.ParseWithClaims(tokenString, claims, func(token *jwt.Token) (any, error) {
 		return []byte(key), nil
@@ -71,6 +77,9 @@ func validateJWT[T jwt.Claims](tokenString, key string, claims T, maxAge time.Du
 	return c, nil
 }
 
+// NewController builds a Gin-based HTTP/TLS Controller wired with Swagger UI
+// (/swagger/*any), JWT-protected REST routes (/rest/*), and API-key/JWT
+// protected GraphQL routes (/graphql/).
 func NewController(localAddr, externalAddr string, cert *tls.Certificate, serverResolver resolver.Resolver, clients []*config.Client, syncJWTKey string, logger zLogger.ZLogger) *Controller {
 	// for faster access
 	clientByApiKey := make(map[string]*config.Client)
@@ -122,6 +131,7 @@ func NewController(localAddr, externalAddr string, cert *tls.Certificate, server
 	return ctrl
 }
 
+// Controller manages the lifecycle and HTTP handler of the RevCat server.
 type Controller struct {
 	localAddr    string
 	externalAddr string
@@ -132,6 +142,8 @@ type Controller struct {
 	clientByName map[string]*config.Client
 }
 
+// Handler returns the underlying http.Handler configured on the server, or nil
+// if the server has not been initialized.
 func (ctrl *Controller) Handler() http.Handler {
 	if ctrl.srv != nil {
 		return ctrl.srv.Handler
@@ -139,6 +151,7 @@ func (ctrl *Controller) Handler() http.Handler {
 	return nil
 }
 
+// Start launches the HTTP or HTTPS listener in a background goroutine.
 func (ctrl *Controller) Start() error {
 	go func() {
 		if ctrl.srv.TLSConfig == nil {
@@ -162,6 +175,7 @@ func (ctrl *Controller) Start() error {
 	return nil
 }
 
+// Stop gracefully shuts down the HTTP server with a 10-second timeout.
 func (ctrl *Controller) Stop() error {
 	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
 	defer cancel()

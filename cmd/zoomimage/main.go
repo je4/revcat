@@ -1,3 +1,6 @@
+// Command zoomimage downloads resized thumbnails from the configured
+// Mediaserver for items matching a client's base filter and builds a shuffled
+// PNG collage along with JSON, JSONL, and signature index files.
 package main
 
 import (

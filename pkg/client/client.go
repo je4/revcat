@@ -1,3 +1,5 @@
+// Package client provides an HTTP client for the RevCat REST API with optional
+// automatic HS256 JWT signing and caching.
 package client
 
 import (
@@ -19,11 +21,17 @@ import (
 
 // Client is the interface for interacting with the RevCat REST (Swagger) API.
 type Client interface {
+	// GetItem retrieves a catalog entry by its signature.
 	GetItem(ctx context.Context, signature string) (*sourcetype.SourceData, error)
+	// UpdateItem creates or overwrites a catalog entry by its signature.
 	UpdateItem(ctx context.Context, signature string, data *sourcetype.SourceData) error
+	// DeleteItem removes a catalog entry by its signature.
 	DeleteItem(ctx context.Context, signature string) error
+	// GetSignature is an alias for GetItem.
 	GetSignature(ctx context.Context, signature string) (*sourcetype.SourceData, error)
+	// UpdateSignature is an alias for UpdateItem.
 	UpdateSignature(ctx context.Context, signature string, data *sourcetype.SourceData) error
+	// DeleteSignature is an alias for DeleteItem.
 	DeleteSignature(ctx context.Context, signature string) error
 }
 

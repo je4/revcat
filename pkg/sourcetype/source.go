@@ -1,3 +1,6 @@
+// Package sourcetype defines the canonical catalog metadata model, the Source
+// interface, and custom JSON codecs shared across ingestion, storage, REST, and
+// GraphQL layers.
 package sourcetype
 
 import (
@@ -12,6 +15,8 @@ import (
 	"go.ub.unibas.ch/metastring/pkg/multilangString"
 )
 
+// SourceData is the primary JSON-serializable catalog entry stored in
+// Elasticsearch and BadgerDB and exchanged via the REST API.
 type SourceData struct {
 	ID                string                           `json:"-"`
 	Signature         string                           `json:"signature"`
@@ -49,6 +54,7 @@ type SourceData struct {
 	License           string                           `json:"license"`
 }
 
+// GUnzip Base64-decodes and decompresses a gzip-encoded string payload.
 func GUnzip(data string) (string, error) {
 	var src, dest bytes.Buffer
 
@@ -70,12 +76,15 @@ func GUnzip(data string) (string, error) {
 	return dest.String(), nil
 }
 
+// Identifier represents an external authority identifier (e.g. GND, ORCID, VIAF)
+// associated with a Person.
 type Identifier struct {
 	ID         string `json:"id"`
 	URL        string `json:"url,omitempty"`
 	Additional string `json:"additional,omitempty"`
 }
 
+// Person describes a creator, contributor, or other agent linked to a catalog entry.
 type Person struct {
 	Name             string                `json:"name"`
 	Role             string                `json:"role"`
@@ -85,6 +94,7 @@ type Person struct {
 	Identifier       map[string]Identifier `json:"identifier"`
 }
 
+// Media describes an attached media asset (image, audio, video, PDF, etc.).
 type Media struct {
 	Name        string `json:"name"`
 	Mimetype    string `json:"mimetype"`
@@ -97,22 +107,26 @@ type Media struct {
 	Fulltext    string `json:"fulltext,omitempty"`
 }
 
+// Query represents a saved or suggested search query attached to an entry.
 type Query struct {
 	Label  string `json:"label"`
 	Search string `json:"search"`
 }
 
+// MediaList is a slice of Media items implementing sort.Interface ordered by Name.
 type MediaList []Media
 
 func (ml MediaList) Len() int           { return len(ml) }
 func (ml MediaList) Swap(i, j int)      { ml[i], ml[j] = ml[j], ml[i] }
 func (ml MediaList) Less(i, j int) bool { return ml[i].Name < ml[j].Name }
 
+// Note stores a titled HTML note attached to a catalog entry.
 type Note struct {
 	Title string        `json:"title"`
 	Note  template.HTML `json:"note"`
 }
 
+// Reference links a catalog entry to another record by signature.
 type Reference struct {
 	Type      string `json:"type"`
 	Title     string `json:"title"`

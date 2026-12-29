@@ -51,6 +51,8 @@ var defaultSearchWeights = map[string]float64{
 	"media.*.fulltext": 1.0,
 }
 
+// NewElasticResolver creates an ElasticResolver targeting index with an
+// 800-entry LRU object cache and optional global search and field weights.
 func NewElasticResolver(elastic *elasticsearch.TypedClient, index string, clients []*config.Client, searchWeights map[string]float64, fieldWeights map[string]map[string]float64, logger zLogger.ZLogger) *ElasticResolver {
 	r := &ElasticResolver{
 		elastic:       elastic,
@@ -67,6 +69,8 @@ func NewElasticResolver(elastic *elasticsearch.TypedClient, index string, client
 	return r
 }
 
+// RecencyBoostTier configures a single Gaussian date-decay boost tier applied
+// to the Elasticsearch dateadded field.
 type RecencyBoostTier struct {
 	ScaleDays  float64
 	OffsetDays float64
@@ -74,11 +78,15 @@ type RecencyBoostTier struct {
 	Weight     float64
 }
 
+// DefaultRecencyBoostTiers defines the default short-term (30d) and long-term
+// (335d) Gaussian recency boost tiers for clients with AddedBoost enabled.
 var DefaultRecencyBoostTiers = []RecencyBoostTier{
 	{ScaleDays: 30, OffsetDays: 0, Decay: 0.5, Weight: 0.15},
 	{ScaleDays: 335, OffsetDays: 30, Decay: 0.1, Weight: 0.10},
 }
 
+// ElasticResolver implements Resolver against an Elasticsearch 8 index with
+// per-client filtering, ACL enforcement, scoring boosts, and an LRU cache.
 type ElasticResolver struct {
 	elastic       *elasticsearch.TypedClient
 	logger        zLogger.ZLogger
@@ -89,6 +97,9 @@ type ElasticResolver struct {
 	fieldWeights  map[string]map[string]float64
 }
 
+// BuildBaseFilter constructs the mandatory Elasticsearch filter clauses for a
+// client: its configured AND/OR category/field filters combined with an
+// acl.meta.keyword filter covering client.Groups and any caller groups.
 func BuildBaseFilter(client *config.Client, groups ...string) ([]types.Query, error) {
 	/*
 		client, ok := r.client[clientName]
@@ -160,6 +171,9 @@ func BuildBaseFilter(client *config.Client, groups ...string) ([]types.Query, er
 	return esFilter, nil
 }
 
+// LoadEntries fetches SourceData entries by ID, serving cache hits from the
+// LRU objectCache and batch-loading misses via Elasticsearch Mget (excluding
+// dense vector fields).
 func (r *ElasticResolver) LoadEntries(ctx context.Context, signatures []string) ([]sourcetype.SourceData, error) {
 	var result = make([]sourcetype.SourceData, 0)
 	var newSignatures = make([]string, 0)
@@ -210,7 +224,10 @@ func (s *_sortField) SortCombinationsCaster() *types.SortCombinations {
 
 var _ types.SortCombinations = (*_sortField)(nil)
 
-// Search is the resolver for the search field.
+// Search executes a full-text and/or vector similarity search against the
+// Elasticsearch index, applying client base filters, ACL scoping, facet
+// aggregations with post-filtering, role/type function_score weights, and
+// optional Gaussian recency boosts.
 func (r *ElasticResolver) Search(
 	ctx context.Context,
 	searchType string,
@@ -972,6 +989,9 @@ func (r *ElasticResolver) MediathekEntries(ctx context.Context, signatures []str
 	return entries, nil
 }
 
+// ReferencesFull resolves both incoming references (entries whose
+// [references].signature.keyword equals obj.ID) and outgoing signature
+// references listed in obj.Extra["references"], enforcing meta ACL access.
 func (r *ElasticResolver) ReferencesFull(ctx context.Context, obj *model.MediathekFullEntry) ([]*model.MediathekBaseEntry, error) {
 	if errValue := ctx.Value("error"); errValue != nil {
 		return nil, errors.Errorf("%s", errValue)
@@ -1036,6 +1056,8 @@ func (r *ElasticResolver) ReferencesFull(ctx context.Context, obj *model.Mediath
 	return result, nil
 }
 
+// StoreEntry indexes data under signature in Elasticsearch and updates the LRU
+// objectCache.
 func (r *ElasticResolver) StoreEntry(ctx context.Context, signature string, data *sourcetype.SourceData) error {
 	if signature == "" && data != nil {
 		signature = data.Signature
@@ -1055,6 +1077,8 @@ func (r *ElasticResolver) StoreEntry(ctx context.Context, signature string, data
 	return nil
 }
 
+// DeleteEntry deletes the document with ID signature from Elasticsearch and
+// evicts it from the LRU objectCache.
 func (r *ElasticResolver) DeleteEntry(ctx context.Context, signature string) error {
 	if signature == "" {
 		return errors.New("signature is empty")

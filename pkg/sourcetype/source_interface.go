@@ -7,6 +7,9 @@ import (
 	"go.ub.unibas.ch/metastring/pkg/multilangString"
 )
 
+// Source defines a schema-agnostic getter, setter, and adder interface for
+// catalog metadata entries. It is implemented by *SourceData and by schema
+// adapters such as pkg/ubcat.
 type Source interface {
 	GetID() string
 	SetID(id string) error

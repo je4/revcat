@@ -1,3 +1,5 @@
+// Package ubcat adapts UBSchema001 records from
+// gitlab.switch.ch/ub-unibas/rdv2/ubcat/v2 to the sourcetype.Source interface.
 package ubcat
 
 import (
@@ -13,6 +15,7 @@ import (
 	"go.ub.unibas.ch/metastring/pkg/multilangString"
 )
 
+// medUBCat wraps ubschema.UBSchema001 to satisfy sourcetype.Source.
 type medUBCat ubschema.UBSchema001
 
 func (m *medUBCat) cast() *ubschema.UBSchema001 {

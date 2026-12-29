@@ -1,3 +1,5 @@
+// Command revcatbuildlocal exports Elasticsearch documents matching a client's
+// base filter into a local BadgerDB snapshot using Brotli-compressed JSON.
 package main
 
 import (
