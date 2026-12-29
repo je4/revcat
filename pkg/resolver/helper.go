@@ -3,6 +3,7 @@ package resolver
 import (
 	"context"
 	"fmt"
+	"maps"
 	"regexp"
 	"slices"
 	"strings"
@@ -82,6 +83,43 @@ func parseFieldKey(fieldKey string) (nestedPath string, fullFieldName string, te
 		termField = termField + ".keyword"
 	}
 	return
+}
+
+// mergeFieldWeights merges global and client field weights so client entries
+// override global ones while inheriting unspecified fields and values.
+// Value keys are deduplicated case-insensitively (preferring client values).
+func mergeFieldWeights(global, client map[string]map[string]float64) map[string]map[string]float64 {
+	if len(global) == 0 && len(client) == 0 {
+		return nil
+	}
+	merged := make(map[string]map[string]float64, len(global)+len(client))
+	mergeInto := func(src map[string]map[string]float64) {
+		for fieldKey, valWeights := range src {
+			if len(valWeights) == 0 {
+				continue
+			}
+			dst, ok := merged[fieldKey]
+			if !ok {
+				dst = make(map[string]float64, len(valWeights))
+				merged[fieldKey] = dst
+			}
+			lowerToKey := make(map[string]string, len(dst))
+			for k := range dst {
+				lowerToKey[strings.ToLower(k)] = k
+			}
+			for _, val := range slices.Sorted(maps.Keys(valWeights)) {
+				lk := strings.ToLower(val)
+				if prevKey, exists := lowerToKey[lk]; exists && prevKey != val {
+					delete(dst, prevKey)
+				}
+				dst[val] = valWeights[val]
+				lowerToKey[lk] = val
+			}
+		}
+	}
+	mergeInto(global)
+	mergeInto(client)
+	return merged
 }
 
 func createFilterQuery(filter *model.InFilter) (*types.Query, error) {

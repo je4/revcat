@@ -295,11 +295,17 @@ func TestElasticResolver_FunctionScoreQueryGeneration(t *testing.T) {
 	if !strings.Contains(jsonStr, `"fields":["persons.name"]`) {
 		t.Errorf("expected JSON to contain persons.name search field, got: %s", jsonStr)
 	}
-	if !strings.Contains(jsonStr, `"persons.role.keyword":{"value":"Autor"}`) {
-		t.Errorf("expected JSON to contain Autor role filter, got: %s", jsonStr)
+	if !strings.Contains(jsonStr, `"persons.role.keyword":{"case_insensitive":true,"value":"Autor"}`) {
+		t.Errorf("expected JSON to contain case-insensitive Autor role filter, got: %s", jsonStr)
 	}
-	if !strings.Contains(jsonStr, `"persons.role.keyword":{"value":"Übersetzer"}`) {
-		t.Errorf("expected JSON to contain Übersetzer role filter, got: %s", jsonStr)
+	if !strings.Contains(jsonStr, `"persons.role.keyword":{"case_insensitive":true,"value":"Übersetzer"}`) {
+		t.Errorf("expected JSON to contain case-insensitive Übersetzer role filter, got: %s", jsonStr)
+	}
+	if !strings.Contains(jsonStr, `"default_operator":"and"`) {
+		t.Errorf("expected JSON to contain default_operator and for nested role-weight query, got: %s", jsonStr)
+	}
+	if !strings.Contains(jsonStr, `"fields":["persons.name^5"]`) || !strings.Contains(jsonStr, `"analyze_wildcard":true,"default_operator":"and","fields":["persons.name^5"]`) {
+		t.Errorf("expected persons.name^5 esShould boost to use default_operator and, got: %s", jsonStr)
 	}
 
 	// Verify multi-level nested field [media.audio].type
@@ -309,13 +315,13 @@ func TestElasticResolver_FunctionScoreQueryGeneration(t *testing.T) {
 	if !strings.Contains(jsonStr, `"fields":["media.audio.*"]`) {
 		t.Errorf("expected JSON to contain media.audio.* search field, got: %s", jsonStr)
 	}
-	if !strings.Contains(jsonStr, `"media.audio.type.keyword":{"value":"interview"}`) {
-		t.Errorf("expected JSON to contain media.audio.type.keyword filter, got: %s", jsonStr)
+	if !strings.Contains(jsonStr, `"media.audio.type.keyword":{"case_insensitive":true,"value":"interview"}`) {
+		t.Errorf("expected JSON to contain case-insensitive media.audio.type.keyword filter, got: %s", jsonStr)
 	}
 
 	// Verify root-level field category
-	if !strings.Contains(jsonStr, `"category.keyword":{"value":"art"}`) {
-		t.Errorf("expected JSON to contain category.keyword root term filter, got: %s", jsonStr)
+	if !strings.Contains(jsonStr, `"category.keyword":{"case_insensitive":true,"value":"art"}`) {
+		t.Errorf("expected JSON to contain case-insensitive category.keyword root term filter, got: %s", jsonStr)
 	}
 
 	// Verify zero-weight was excluded
@@ -355,7 +361,9 @@ func TestElasticResolver_FieldWeightsPrecedence(t *testing.T) {
 
 	globalWeights := map[string]map[string]float64{
 		"[persons].role": {
-			"author": 2.0,
+			"author":   2.0,
+			"composer": 2.5,
+			"Composer": 2.5,
 		},
 	}
 
@@ -363,7 +371,7 @@ func TestElasticResolver_FieldWeightsPrecedence(t *testing.T) {
 		Name: "custom_client",
 		FieldWeights: map[string]map[string]float64{
 			"[persons].role": {
-				"author": 5.0,
+				"Author": 5.0,
 			},
 		},
 	}
@@ -374,7 +382,7 @@ func TestElasticResolver_FieldWeightsPrecedence(t *testing.T) {
 
 	r := NewElasticResolver(elastic, "test_index", []*config.Client{clientCustom, clientFallback}, nil, globalWeights, nil)
 
-	// 1. Client with custom weights
+	// 1. Client with custom weights merges with global weights and deduplicates case-insensitively
 	ctxCustom := context.WithValue(context.Background(), ContextKeyClient, clientCustom.Name)
 	if _, err := r.Search(ctxCustom, "all", "test", nil, nil, nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
@@ -382,6 +390,15 @@ func TestElasticResolver_FieldWeightsPrecedence(t *testing.T) {
 	jsonCustom := string(capturedBody.Query["function_score"])
 	if !strings.Contains(jsonCustom, `"weight":5`) {
 		t.Errorf("expected client-specific weight 5, got: %s", jsonCustom)
+	}
+	if !strings.Contains(jsonCustom, `"weight":2.5`) {
+		t.Errorf("expected inherited global composer weight 2.5, got: %s", jsonCustom)
+	}
+	if strings.Contains(jsonCustom, `"weight":2,`) || strings.Contains(jsonCustom, `"weight":2}`) {
+		t.Errorf("expected global author weight 2 to be overridden by client Author weight 5, got: %s", jsonCustom)
+	}
+	if got := strings.Count(strings.ToLower(jsonCustom), `"value":"composer"`); got != 1 {
+		t.Errorf("expected composer/Composer to be deduplicated to 1 entry, got %d in: %s", got, jsonCustom)
 	}
 
 	// 2. Client with fallback to global weights

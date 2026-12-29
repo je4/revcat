@@ -533,6 +533,7 @@ func (r *ElasticResolver) Search(
 						Query:           query,
 						Fields:          []string{"title^10"},
 						AnalyzeWildcard: new(true),
+						DefaultOperator: &operator.And,
 					},
 				},
 				types.Query{
@@ -543,6 +544,7 @@ func (r *ElasticResolver) Search(
 								Query:           query,
 								Fields:          []string{"persons.name^5"},
 								AnalyzeWildcard: new(true),
+								DefaultOperator: &operator.And,
 							},
 						},
 					},
@@ -592,12 +594,14 @@ func (r *ElasticResolver) Search(
 			},
 		}
 	}
-	fieldWeights := r.fieldWeights
-	if client != nil && len(client.FieldWeights) > 0 {
-		fieldWeights = client.FieldWeights
-	} else if client != nil && r.logger != nil {
-		r.logger.Debug().Msgf("client field weights not found for client %s", client.Name)
+	var clientFieldWeights map[string]map[string]float64
+	if client != nil {
+		clientFieldWeights = client.FieldWeights
+		if len(clientFieldWeights) == 0 && r.logger != nil {
+			r.logger.Debug().Msgf("client field weights not found for client %s", client.Name)
+		}
 	}
+	fieldWeights := mergeFieldWeights(r.fieldWeights, clientFieldWeights)
 
 	if len(fieldWeights) > 0 && query != "" && searchRequest.Query != nil {
 		fieldKeys := slices.Sorted(maps.Keys(fieldWeights))
@@ -634,14 +638,16 @@ func (r *ElasticResolver) Search(
 										Must: []types.Query{
 											{
 												SimpleQueryString: &types.SimpleQueryStringQuery{
-													Query:  query,
-													Fields: []string{searchField},
+													Query:           query,
+													Fields:          []string{searchField},
+													DefaultOperator: &operator.And,
 												},
 											},
 											{
 												Term: map[string]types.TermQuery{
 													termField: {
-														Value: rVal,
+														Value:           rVal,
+														CaseInsensitive: new(true),
 													},
 												},
 											},
@@ -657,7 +663,8 @@ func (r *ElasticResolver) Search(
 						Filter: &types.Query{
 							Term: map[string]types.TermQuery{
 								termField: {
-									Value: rVal,
+									Value:           rVal,
+									CaseInsensitive: new(true),
 								},
 							},
 						},
