@@ -2,7 +2,6 @@ package resolver
 
 import (
 	"context"
-	json1 "encoding/json"
 	"encoding/json/v2"
 	"fmt"
 	"maps"
@@ -226,17 +225,16 @@ func (s *_sortField) SortCombinationsCaster() *types.SortCombinations {
 
 var _ types.SortCombinations = (*_sortField)(nil)
 
-// Search executes a full-text and/or vector similarity search against the
-// Elasticsearch index, applying client base filters, ACL scoping, facet
-// aggregations with post-filtering, role/type function_score weights, and
-// optional Gaussian recency boosts.
+// Search executes a full-text search against the Elasticsearch index,
+// applying client base filters, ACL scoping, facet aggregations with
+// post-filtering, role/type function_score weights, and optional Gaussian
+// recency boosts.
 func (r *ElasticResolver) Search(
 	ctx context.Context,
 	searchType string,
 	query string,
 	facets []*model.InFacet,
 	filter []*model.InFilter,
-	vector []float64,
 	first *int, size *int, cursor *string,
 	sort []*model.SortField) (*model.SearchResult, error) {
 	if errValue := ctx.Value("error"); errValue != nil {
@@ -346,12 +344,13 @@ func (r *ElasticResolver) Search(
 			}
 			if len(f.Term.Include) == 1 {
 				termAgg.Include = f.Term.Include[0]
-			} else {
-				if len(f.Term.Include) > 1 {
-					termAgg.Include = f.Term.Include
-					termAgg.Size = new(len(f.Term.Include))
-					termAgg.MinDocCount = new(0)
-				}
+			} else if len(f.Term.Include) > 1 {
+				termAgg.Include = f.Term.Include
+				termAgg.Size = new(len(f.Term.Include))
+				termAgg.MinDocCount = new(0)
+			}
+			if len(f.Term.Exclude) > 0 {
+				termAgg.Exclude = f.Term.Exclude
 			}
 
 			agg := types.Aggregations{
@@ -523,27 +522,6 @@ func (r *ElasticResolver) Search(
 				},
 			})
 		*/
-	}
-	if len(vector) > 0 {
-		vectorBytes, err := json.Marshal(vector)
-		if err != nil {
-			return nil, errors.Wrap(err, "cannot marshal params")
-		}
-		esMust = append(esMust, types.Query{
-			ScriptScore: &types.ScriptScoreQuery{
-				Query: types.Query{
-					Exists: &types.ExistsQuery{
-						Field: "content_vector",
-					},
-				},
-				Script: types.Script{
-					Source: new("cosineSimilarity(params.queryVector, 'content_vector')"),
-					Params: map[string]json1.RawMessage{
-						"queryVector": vectorBytes,
-					},
-				},
-			},
-		})
 	}
 
 	searchRequest := &search.Request{}
@@ -812,7 +790,7 @@ func (r *ElasticResolver) Search(
 	//r.logger.Debug().Msgf("total count %d, from %d, num %d", result.TotalCount, from, num)
 	if result.TotalCount > from+num {
 		result.PageInfo.HasNextPage = true
-		nFrom := min(from+num-1, result.TotalCount-1)
+		nFrom := from + num
 		if r.logger != nil {
 			r.logger.Debug().Msgf("next: from %d, num %d", nFrom, num)
 		}
@@ -822,17 +800,13 @@ func (r *ElasticResolver) Search(
 	}
 	if from > 0 {
 		result.PageInfo.HasPreviousPage = true
-		nFrom := max(from-num-1, -1)
+		nFrom := max(from-num, 0)
 		if r.logger != nil {
 			r.logger.Debug().Msgf("prev: from %d, num %d", nFrom, num)
 		}
 		if result.PageInfo.StartCursor, err = NewCursor(nFrom, num).Encode(); err != nil {
-			return nil, errors.Wrap(err, "cannot marshal end cursor")
+			return nil, errors.Wrap(err, "cannot marshal start cursor")
 		}
-	}
-	result.PageInfo.CurrentCursor, err = NewCursor(from, num).Encode()
-	if err != nil {
-		return nil, errors.Wrap(err, "cannot marshal current cursor")
 	}
 	for _, hit := range resp.Hits.Hits {
 		source := &sourcetype.SourceData{}
@@ -1007,7 +981,7 @@ func (r *ElasticResolver) ReferencesFull(ctx context.Context, obj *model.Mediath
 				Values: []string{obj.ID},
 			},
 		},
-	}, nil, nil, nil, nil, nil)
+	}, nil, nil, nil, nil)
 	if err == nil {
 		for _, edge := range sr.Edges {
 			result = append(result, edge.Base)

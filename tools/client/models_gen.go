@@ -32,7 +32,7 @@ func (FacetValueString) IsFacetValue() {}
 
 type InFacet struct {
 	Term  *InFacetTerm `json:"term,omitempty"`
-	Query *InFilter    `json:"query"`
+	Query *InFilter    `json:"query,omitempty"`
 }
 
 type InFacetTerm struct {
@@ -140,7 +140,6 @@ type Note struct {
 type PageInfo struct {
 	HasNextPage     bool   `json:"hasNextPage"`
 	HasPreviousPage bool   `json:"hasPreviousPage"`
-	CurrentCursor   string `json:"currentCursor"`
 	StartCursor     string `json:"startCursor"`
 	EndCursor       string `json:"endCursor"`
 }

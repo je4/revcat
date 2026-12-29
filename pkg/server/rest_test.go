@@ -25,7 +25,7 @@ type mockResolver struct {
 	searchByClient map[string]*model.SearchResult
 }
 
-func (m *mockResolver) Search(ctx context.Context, _ string, _ string, _ []*model.InFacet, _ []*model.InFilter, _ []float64, _ *int, _ *int, _ *string, _ []*model.SortField) (*model.SearchResult, error) {
+func (m *mockResolver) Search(ctx context.Context, _ string, _ string, _ []*model.InFacet, _ []*model.InFilter, _ *int, _ *int, _ *string, _ []*model.SortField) (*model.SearchResult, error) {
 	if m.err != nil {
 		return nil, m.err
 	}

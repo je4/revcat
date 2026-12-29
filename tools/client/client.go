@@ -10,7 +10,7 @@ import (
 
 type RevCatGraphQLClient interface {
 	MediathekEntries(ctx context.Context, signatures []string, interceptors ...clientv2.RequestInterceptor) (*MediathekEntries, error)
-	Search(ctx context.Context, searchtype string, query string, facets []*InFacet, filter []*InFilter, vector []float64, first *int64, size *int64, cursor *string, sort []*SortField, interceptors ...clientv2.RequestInterceptor) (*Search, error)
+	Search(ctx context.Context, searchtype string, query string, facets []*InFacet, filter []*InFilter, first *int64, size *int64, cursor *string, sort []*SortField, interceptors ...clientv2.RequestInterceptor) (*Search, error)
 }
 
 type Client struct {
@@ -22,27 +22,27 @@ func NewClient(cli clientv2.HttpClient, baseURL string, options *clientv2.Option
 }
 
 type MediathekBaseFragment struct {
-	Signature       string                       "json:\"signature\" graphql:\"signature\""
-	CollectionTitle *string                      "json:\"collectionTitle,omitempty\" graphql:\"collectionTitle\""
-	Source          string                       "json:\"source\" graphql:\"source\""
-	Title           []*MultiLangFragment         "json:\"title\" graphql:\"title\""
-	Person          []*PersonFragment            "json:\"person,omitempty\" graphql:\"person\""
-	Series          *string                      "json:\"series,omitempty\" graphql:\"series\""
-	Place           *string                      "json:\"place,omitempty\" graphql:\"place\""
-	Date            *string                      "json:\"date,omitempty\" graphql:\"date\""
-	Category        []string                     "json:\"category,omitempty\" graphql:\"category\""
-	Tags            []string                     "json:\"tags,omitempty\" graphql:\"tags\""
-	URL             *string                      "json:\"url,omitempty\" graphql:\"url\""
-	Publisher       *string                      "json:\"publisher,omitempty\" graphql:\"publisher\""
-	Rights          *string                      "json:\"rights,omitempty\" graphql:\"rights\""
-	License         *string                      "json:\"license,omitempty\" graphql:\"license\""
-	Type            *string                      "json:\"type,omitempty\" graphql:\"type\""
-	MediaCount      []*MediaCountFragment        "json:\"mediaCount,omitempty\" graphql:\"mediaCount\""
-	MediaVisible    bool                         "json:\"mediaVisible\" graphql:\"mediaVisible\""
-	MediaProtected  bool                         "json:\"mediaProtected\" graphql:\"mediaProtected\""
-	Poster          *MediaItemFragment           "json:\"poster,omitempty\" graphql:\"poster\""
-	References      []*ReferenceFragment         "json:\"references,omitempty\" graphql:\"references\""
-	ACL             []*MediathekBaseFragment_ACL "json:\"acl,omitempty\" graphql:\"acl\""
+	Signature       string                       `json:"signature" graphql:"signature"`
+	CollectionTitle *string                      `json:"collectionTitle,omitempty" graphql:"collectionTitle"`
+	Source          string                       `json:"source" graphql:"source"`
+	Title           []*MultiLangFragment         `json:"title" graphql:"title"`
+	Person          []*PersonFragment            `json:"person,omitempty" graphql:"person"`
+	Series          *string                      `json:"series,omitempty" graphql:"series"`
+	Place           *string                      `json:"place,omitempty" graphql:"place"`
+	Date            *string                      `json:"date,omitempty" graphql:"date"`
+	Category        []string                     `json:"category,omitempty" graphql:"category"`
+	Tags            []string                     `json:"tags,omitempty" graphql:"tags"`
+	URL             *string                      `json:"url,omitempty" graphql:"url"`
+	Publisher       *string                      `json:"publisher,omitempty" graphql:"publisher"`
+	Rights          *string                      `json:"rights,omitempty" graphql:"rights"`
+	License         *string                      `json:"license,omitempty" graphql:"license"`
+	Type            *string                      `json:"type,omitempty" graphql:"type"`
+	MediaCount      []*MediaCountFragment        `json:"mediaCount,omitempty" graphql:"mediaCount"`
+	MediaVisible    bool                         `json:"mediaVisible" graphql:"mediaVisible"`
+	MediaProtected  bool                         `json:"mediaProtected" graphql:"mediaProtected"`
+	Poster          *MediaItemFragment           `json:"poster,omitempty" graphql:"poster"`
+	References      []*ReferenceFragment         `json:"references,omitempty" graphql:"references"`
+	ACL             []*MediathekBaseFragment_ACL `json:"acl,omitempty" graphql:"acl"`
 }
 
 func (t *MediathekBaseFragment) GetSignature() string {
@@ -173,9 +173,9 @@ func (t *MediathekBaseFragment) GetACL() []*MediathekBaseFragment_ACL {
 }
 
 type MultiLangFragment struct {
-	Lang       string "json:\"lang\" graphql:\"lang\""
-	Value      string "json:\"value\" graphql:\"value\""
-	Translated bool   "json:\"translated\" graphql:\"translated\""
+	Lang       string `json:"lang" graphql:"lang"`
+	Value      string `json:"value" graphql:"value"`
+	Translated bool   `json:"translated" graphql:"translated"`
 }
 
 func (t *MultiLangFragment) GetLang() string {
@@ -198,8 +198,8 @@ func (t *MultiLangFragment) GetTranslated() bool {
 }
 
 type NoteFragment struct {
-	Title *string "json:\"title,omitempty\" graphql:\"title\""
-	Text  string  "json:\"text\" graphql:\"text\""
+	Title *string `json:"title,omitempty" graphql:"title"`
+	Text  string  `json:"text" graphql:"text"`
 }
 
 func (t *NoteFragment) GetTitle() *string {
@@ -216,9 +216,9 @@ func (t *NoteFragment) GetText() string {
 }
 
 type ReferenceFragment struct {
-	Type      *string "json:\"type,omitempty\" graphql:\"type\""
-	Title     *string "json:\"title,omitempty\" graphql:\"title\""
-	Signature string  "json:\"signature\" graphql:\"signature\""
+	Type      *string `json:"type,omitempty" graphql:"type"`
+	Title     *string `json:"title,omitempty" graphql:"title"`
+	Signature string  `json:"signature" graphql:"signature"`
 }
 
 func (t *ReferenceFragment) GetType() *string {
@@ -241,8 +241,8 @@ func (t *ReferenceFragment) GetSignature() string {
 }
 
 type MediaCountFragment struct {
-	Type  string "json:\"type\" graphql:\"type\""
-	Count int64  "json:\"count\" graphql:\"count\""
+	Type  string `json:"type" graphql:"type"`
+	Count int64  `json:"count" graphql:"count"`
 }
 
 func (t *MediaCountFragment) GetType() string {
@@ -259,14 +259,14 @@ func (t *MediaCountFragment) GetCount() int64 {
 }
 
 type MediaItemFragment struct {
-	Name        string  "json:\"name\" graphql:\"name\""
-	Mimetype    string  "json:\"mimetype\" graphql:\"mimetype\""
-	Pronom      *string "json:\"pronom,omitempty\" graphql:\"pronom\""
-	Type        string  "json:\"type\" graphql:\"type\""
-	URI         string  "json:\"uri\" graphql:\"uri\""
-	Orientation int64   "json:\"orientation\" graphql:\"orientation\""
-	Width       int64   "json:\"width\" graphql:\"width\""
-	Height      int64   "json:\"height\" graphql:\"height\""
+	Name        string  `json:"name" graphql:"name"`
+	Mimetype    string  `json:"mimetype" graphql:"mimetype"`
+	Pronom      *string `json:"pronom,omitempty" graphql:"pronom"`
+	Type        string  `json:"type" graphql:"type"`
+	URI         string  `json:"uri" graphql:"uri"`
+	Orientation int64   `json:"orientation" graphql:"orientation"`
+	Width       int64   `json:"width" graphql:"width"`
+	Height      int64   `json:"height" graphql:"height"`
 }
 
 func (t *MediaItemFragment) GetName() string {
@@ -319,8 +319,8 @@ func (t *MediaItemFragment) GetHeight() int64 {
 }
 
 type MediaListFragment struct {
-	Type  string               "json:\"type\" graphql:\"type\""
-	Items []*MediaItemFragment "json:\"items\" graphql:\"items\""
+	Type  string               `json:"type" graphql:"type"`
+	Items []*MediaItemFragment `json:"items" graphql:"items"`
 }
 
 func (t *MediaListFragment) GetType() string {
@@ -337,8 +337,8 @@ func (t *MediaListFragment) GetItems() []*MediaItemFragment {
 }
 
 type KeyValueFragment struct {
-	Key   string "json:\"key\" graphql:\"key\""
-	Value string "json:\"value\" graphql:\"value\""
+	Key   string `json:"key" graphql:"key"`
+	Value string `json:"value" graphql:"value"`
 }
 
 func (t *KeyValueFragment) GetKey() string {
@@ -355,11 +355,10 @@ func (t *KeyValueFragment) GetValue() string {
 }
 
 type PageInfoFragment struct {
-	HasNextPage     bool   "json:\"hasNextPage\" graphql:\"hasNextPage\""
-	HasPreviousPage bool   "json:\"hasPreviousPage\" graphql:\"hasPreviousPage\""
-	CurrentCursor   string "json:\"currentCursor\" graphql:\"currentCursor\""
-	StartCursor     string "json:\"startCursor\" graphql:\"startCursor\""
-	EndCursor       string "json:\"endCursor\" graphql:\"endCursor\""
+	HasNextPage     bool   `json:"hasNextPage" graphql:"hasNextPage"`
+	HasPreviousPage bool   `json:"hasPreviousPage" graphql:"hasPreviousPage"`
+	StartCursor     string `json:"startCursor" graphql:"startCursor"`
+	EndCursor       string `json:"endCursor" graphql:"endCursor"`
 }
 
 func (t *PageInfoFragment) GetHasNextPage() bool {
@@ -373,12 +372,6 @@ func (t *PageInfoFragment) GetHasPreviousPage() bool {
 		t = &PageInfoFragment{}
 	}
 	return t.HasPreviousPage
-}
-func (t *PageInfoFragment) GetCurrentCursor() string {
-	if t == nil {
-		t = &PageInfoFragment{}
-	}
-	return t.CurrentCursor
 }
 func (t *PageInfoFragment) GetStartCursor() string {
 	if t == nil {
@@ -394,8 +387,8 @@ func (t *PageInfoFragment) GetEndCursor() string {
 }
 
 type FacetValueStringFragment struct {
-	StrVal string "json:\"strVal\" graphql:\"strVal\""
-	Count  int64  "json:\"count\" graphql:\"count\""
+	StrVal string `json:"strVal" graphql:"strVal"`
+	Count  int64  `json:"count" graphql:"count"`
 }
 
 func (t *FacetValueStringFragment) GetStrVal() string {
@@ -412,8 +405,8 @@ func (t *FacetValueStringFragment) GetCount() int64 {
 }
 
 type FacetValueIntFragment struct {
-	IntVal int64 "json:\"intVal\" graphql:\"intVal\""
-	Count  int64 "json:\"count\" graphql:\"count\""
+	IntVal int64 `json:"intVal" graphql:"intVal"`
+	Count  int64 `json:"count" graphql:"count"`
 }
 
 func (t *FacetValueIntFragment) GetIntVal() int64 {
@@ -430,8 +423,8 @@ func (t *FacetValueIntFragment) GetCount() int64 {
 }
 
 type FacetValueFragment struct {
-	FacetValueString FacetValueStringFragment "graphql:\"... on FacetValueString\""
-	FacetValueInt    FacetValueIntFragment    "graphql:\"... on FacetValueInt\""
+	FacetValueString FacetValueStringFragment `graphql:"... on FacetValueString" gqlgenc:"possibleTypes=FacetValueString"`
+	FacetValueInt    FacetValueIntFragment    `graphql:"... on FacetValueInt" gqlgenc:"possibleTypes=FacetValueInt"`
 }
 
 func (t *FacetValueFragment) GetFacetValueString() *FacetValueStringFragment {
@@ -448,8 +441,8 @@ func (t *FacetValueFragment) GetFacetValueInt() *FacetValueIntFragment {
 }
 
 type FacetFragment struct {
-	Name   string                "json:\"name\" graphql:\"name\""
-	Values []*FacetValueFragment "json:\"values,omitempty\" graphql:\"values\""
+	Name   string                `json:"name" graphql:"name"`
+	Values []*FacetValueFragment `json:"values,omitempty" graphql:"values"`
 }
 
 func (t *FacetFragment) GetName() string {
@@ -466,10 +459,10 @@ func (t *FacetFragment) GetValues() []*FacetValueFragment {
 }
 
 type PersonIdentifierFragment struct {
-	Name       string  "json:\"name\" graphql:\"name\""
-	ID         string  "json:\"id\" graphql:\"id\""
-	URL        *string "json:\"url,omitempty\" graphql:\"url\""
-	Additional *string "json:\"additional,omitempty\" graphql:\"additional\""
+	Name       string  `json:"name" graphql:"name"`
+	ID         string  `json:"id" graphql:"id"`
+	URL        *string `json:"url,omitempty" graphql:"url"`
+	Additional *string `json:"additional,omitempty" graphql:"additional"`
 }
 
 func (t *PersonIdentifierFragment) GetName() string {
@@ -498,12 +491,12 @@ func (t *PersonIdentifierFragment) GetAdditional() *string {
 }
 
 type PersonFragment struct {
-	Name             string                      "json:\"name\" graphql:\"name\""
-	Role             *string                     "json:\"role,omitempty\" graphql:\"role\""
-	AlternativeNames []string                    "json:\"alternativeNames,omitempty\" graphql:\"alternativeNames\""
-	Year             *int64                      "json:\"year,omitempty\" graphql:\"year\""
-	Web              []string                    "json:\"web,omitempty\" graphql:\"web\""
-	Identifier       []*PersonIdentifierFragment "json:\"identifier\" graphql:\"identifier\""
+	Name             string                      `json:"name" graphql:"name"`
+	Role             *string                     `json:"role,omitempty" graphql:"role"`
+	AlternativeNames []string                    `json:"alternativeNames,omitempty" graphql:"alternativeNames"`
+	Year             *int64                      `json:"year,omitempty" graphql:"year"`
+	Web              []string                    `json:"web,omitempty" graphql:"web"`
+	Identifier       []*PersonIdentifierFragment `json:"identifier" graphql:"identifier"`
 }
 
 func (t *PersonFragment) GetName() string {
@@ -544,8 +537,8 @@ func (t *PersonFragment) GetIdentifier() []*PersonIdentifierFragment {
 }
 
 type MediathekBaseFragment_ACL struct {
-	Groups []string "json:\"groups\" graphql:\"groups\""
-	Name   string   "json:\"name\" graphql:\"name\""
+	Groups []string `json:"groups" graphql:"groups"`
+	Name   string   `json:"name" graphql:"name"`
 }
 
 func (t *MediathekBaseFragment_ACL) GetGroups() []string {
@@ -562,8 +555,8 @@ func (t *MediathekBaseFragment_ACL) GetName() string {
 }
 
 type MediathekEntries_MediathekEntries_Base_MediathekBaseFragment_ACL struct {
-	Groups []string "json:\"groups\" graphql:\"groups\""
-	Name   string   "json:\"name\" graphql:\"name\""
+	Groups []string `json:"groups" graphql:"groups"`
+	Name   string   `json:"name" graphql:"name"`
 }
 
 func (t *MediathekEntries_MediathekEntries_Base_MediathekBaseFragment_ACL) GetGroups() []string {
@@ -580,8 +573,8 @@ func (t *MediathekEntries_MediathekEntries_Base_MediathekBaseFragment_ACL) GetNa
 }
 
 type MediathekEntries_MediathekEntries_ReferencesFull_MediathekBaseFragment_ACL struct {
-	Groups []string "json:\"groups\" graphql:\"groups\""
-	Name   string   "json:\"name\" graphql:\"name\""
+	Groups []string `json:"groups" graphql:"groups"`
+	Name   string   `json:"name" graphql:"name"`
 }
 
 func (t *MediathekEntries_MediathekEntries_ReferencesFull_MediathekBaseFragment_ACL) GetGroups() []string {
@@ -598,14 +591,14 @@ func (t *MediathekEntries_MediathekEntries_ReferencesFull_MediathekBaseFragment_
 }
 
 type MediathekEntries_MediathekEntries struct {
-	Typename       *string                  "json:\"__typename,omitempty\" graphql:\"__typename\""
-	Abstract       []*MultiLangFragment     "json:\"abstract,omitempty\" graphql:\"abstract\""
-	Base           *MediathekBaseFragment   "json:\"base\" graphql:\"base\""
-	Extra          []*KeyValueFragment      "json:\"extra,omitempty\" graphql:\"extra\""
-	ID             string                   "json:\"id\" graphql:\"id\""
-	Media          []*MediaListFragment     "json:\"media,omitempty\" graphql:\"media\""
-	Notes          []*NoteFragment          "json:\"notes,omitempty\" graphql:\"notes\""
-	ReferencesFull []*MediathekBaseFragment "json:\"referencesFull,omitempty\" graphql:\"referencesFull\""
+	Typename       *string                  `json:"__typename,omitempty" graphql:"__typename"`
+	Abstract       []*MultiLangFragment     `json:"abstract,omitempty" graphql:"abstract"`
+	Base           *MediathekBaseFragment   `json:"base" graphql:"base"`
+	Extra          []*KeyValueFragment      `json:"extra,omitempty" graphql:"extra"`
+	ID             string                   `json:"id" graphql:"id"`
+	Media          []*MediaListFragment     `json:"media,omitempty" graphql:"media"`
+	Notes          []*NoteFragment          `json:"notes,omitempty" graphql:"notes"`
+	ReferencesFull []*MediathekBaseFragment `json:"referencesFull,omitempty" graphql:"referencesFull"`
 }
 
 func (t *MediathekEntries_MediathekEntries) GetTypename() *string {
@@ -658,8 +651,8 @@ func (t *MediathekEntries_MediathekEntries) GetReferencesFull() []*MediathekBase
 }
 
 type Search_Search_Edges_Base_MediathekBaseFragment_ACL struct {
-	Groups []string "json:\"groups\" graphql:\"groups\""
-	Name   string   "json:\"name\" graphql:\"name\""
+	Groups []string `json:"groups" graphql:"groups"`
+	Name   string   `json:"name" graphql:"name"`
 }
 
 func (t *Search_Search_Edges_Base_MediathekBaseFragment_ACL) GetGroups() []string {
@@ -676,8 +669,8 @@ func (t *Search_Search_Edges_Base_MediathekBaseFragment_ACL) GetName() string {
 }
 
 type Search_Search_Edges_ReferencesFull_MediathekBaseFragment_ACL struct {
-	Groups []string "json:\"groups\" graphql:\"groups\""
-	Name   string   "json:\"name\" graphql:\"name\""
+	Groups []string `json:"groups" graphql:"groups"`
+	Name   string   `json:"name" graphql:"name"`
 }
 
 func (t *Search_Search_Edges_ReferencesFull_MediathekBaseFragment_ACL) GetGroups() []string {
@@ -694,14 +687,14 @@ func (t *Search_Search_Edges_ReferencesFull_MediathekBaseFragment_ACL) GetName()
 }
 
 type Search_Search_Edges struct {
-	Typename       *string                  "json:\"__typename,omitempty\" graphql:\"__typename\""
-	Abstract       []*MultiLangFragment     "json:\"abstract,omitempty\" graphql:\"abstract\""
-	Base           *MediathekBaseFragment   "json:\"base\" graphql:\"base\""
-	Extra          []*KeyValueFragment      "json:\"extra,omitempty\" graphql:\"extra\""
-	ID             string                   "json:\"id\" graphql:\"id\""
-	Media          []*MediaListFragment     "json:\"media,omitempty\" graphql:\"media\""
-	Notes          []*NoteFragment          "json:\"notes,omitempty\" graphql:\"notes\""
-	ReferencesFull []*MediathekBaseFragment "json:\"referencesFull,omitempty\" graphql:\"referencesFull\""
+	Typename       *string                  `json:"__typename,omitempty" graphql:"__typename"`
+	Abstract       []*MultiLangFragment     `json:"abstract,omitempty" graphql:"abstract"`
+	Base           *MediathekBaseFragment   `json:"base" graphql:"base"`
+	Extra          []*KeyValueFragment      `json:"extra,omitempty" graphql:"extra"`
+	ID             string                   `json:"id" graphql:"id"`
+	Media          []*MediaListFragment     `json:"media,omitempty" graphql:"media"`
+	Notes          []*NoteFragment          `json:"notes,omitempty" graphql:"notes"`
+	ReferencesFull []*MediathekBaseFragment `json:"referencesFull,omitempty" graphql:"referencesFull"`
 }
 
 func (t *Search_Search_Edges) GetTypename() *string {
@@ -754,11 +747,11 @@ func (t *Search_Search_Edges) GetReferencesFull() []*MediathekBaseFragment {
 }
 
 type Search_Search struct {
-	Typename   *string                "json:\"__typename,omitempty\" graphql:\"__typename\""
-	Edges      []*Search_Search_Edges "json:\"edges\" graphql:\"edges\""
-	Facets     []*FacetFragment       "json:\"facets\" graphql:\"facets\""
-	PageInfo   *PageInfoFragment      "json:\"pageInfo\" graphql:\"pageInfo\""
-	TotalCount int64                  "json:\"totalCount\" graphql:\"totalCount\""
+	Typename   *string                `json:"__typename,omitempty" graphql:"__typename"`
+	Edges      []*Search_Search_Edges `json:"edges" graphql:"edges"`
+	Facets     []*FacetFragment       `json:"facets" graphql:"facets"`
+	PageInfo   *PageInfoFragment      `json:"pageInfo" graphql:"pageInfo"`
+	TotalCount int64                  `json:"totalCount" graphql:"totalCount"`
 }
 
 func (t *Search_Search) GetTypename() *string {
@@ -793,7 +786,7 @@ func (t *Search_Search) GetTotalCount() int64 {
 }
 
 type MediathekEntries struct {
-	MediathekEntries []*MediathekEntries_MediathekEntries "json:\"mediathekEntries,omitempty\" graphql:\"mediathekEntries\""
+	MediathekEntries []*MediathekEntries_MediathekEntries `json:"mediathekEntries,omitempty" graphql:"mediathekEntries"`
 }
 
 func (t *MediathekEntries) GetMediathekEntries() []*MediathekEntries_MediathekEntries {
@@ -804,7 +797,7 @@ func (t *MediathekEntries) GetMediathekEntries() []*MediathekEntries_MediathekEn
 }
 
 type Search struct {
-	Search Search_Search "json:\"search\" graphql:\"search\""
+	Search Search_Search `json:"search" graphql:"search"`
 }
 
 func (t *Search) GetSearch() *Search_Search {
@@ -947,8 +940,8 @@ func (c *Client) MediathekEntries(ctx context.Context, signatures []string, inte
 	return &res, nil
 }
 
-const SearchDocument = `query search ($searchtype: String!, $query: String!, $facets: [InFacet!], $filter: [InFilter!], $vector: [Float!], $first: Int, $size: Int, $cursor: String, $sort: [SortField!]) {
-	search(searchtype: $searchtype, query: $query, facets: $facets, filter: $filter, vector: $vector, first: $first, size: $size, cursor: $cursor, sort: $sort) {
+const SearchDocument = `query search ($searchtype: String!, $query: String!, $facets: [InFacet!], $filter: [InFilter!], $first: Int, $size: Int, $cursor: String, $sort: [SortField!]) {
+	search(searchtype: $searchtype, query: $query, facets: $facets, filter: $filter, first: $first, size: $size, cursor: $cursor, sort: $sort) {
 		totalCount
 		pageInfo {
 			... PageInfoFragment
@@ -984,7 +977,6 @@ const SearchDocument = `query search ($searchtype: String!, $query: String!, $fa
 fragment PageInfoFragment on PageInfo {
 	hasNextPage
 	hasPreviousPage
-	currentCursor
 	startCursor
 	endCursor
 }
@@ -1102,13 +1094,12 @@ fragment FacetValueIntFragment on FacetValueInt {
 }
 `
 
-func (c *Client) Search(ctx context.Context, searchtype string, query string, facets []*InFacet, filter []*InFilter, vector []float64, first *int64, size *int64, cursor *string, sort []*SortField, interceptors ...clientv2.RequestInterceptor) (*Search, error) {
+func (c *Client) Search(ctx context.Context, searchtype string, query string, facets []*InFacet, filter []*InFilter, first *int64, size *int64, cursor *string, sort []*SortField, interceptors ...clientv2.RequestInterceptor) (*Search, error) {
 	vars := map[string]any{
 		"searchtype": searchtype,
 		"query":      query,
 		"facets":     facets,
 		"filter":     filter,
-		"vector":     vector,
 		"first":      first,
 		"size":       size,
 		"cursor":     cursor,

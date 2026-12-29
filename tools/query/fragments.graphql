@@ -83,7 +83,6 @@ fragment KeyValueFragment on KeyValue {
 fragment PageInfoFragment on PageInfo {
     hasNextPage
     hasPreviousPage
-    currentCursor
     startCursor
     endCursor
 }

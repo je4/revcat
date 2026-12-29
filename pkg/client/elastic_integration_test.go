@@ -324,7 +324,7 @@ func TestSearchRoleScoreFunctionIntegration(t *testing.T) {
 		ctxWithoutRoles,
 		"all",
 		targetName,
-		nil, nil, nil, nil, nil, nil, nil,
+		nil, nil, nil, nil, nil, nil,
 	)
 	if err != nil {
 		t.Fatalf("search without role scoring failed: %v", err)
@@ -339,7 +339,7 @@ func TestSearchRoleScoreFunctionIntegration(t *testing.T) {
 		ctxWithRoles,
 		"all",
 		targetName,
-		nil, nil, nil, nil, nil, nil, nil,
+		nil, nil, nil, nil, nil, nil,
 	)
 	if err != nil {
 		t.Fatalf("search with role scoring failed: %v", err)
@@ -458,7 +458,7 @@ func TestPerformanceClientSearchMudaMathisIntegration(t *testing.T) {
 			ctxBaseline,
 			"all",
 			queryStr,
-			nil, nil, nil, nil, nil, nil, nil,
+			nil, nil, nil, nil, nil, nil,
 		)
 		if err != nil {
 			t.Fatalf("live baseline search failed: %v", err)
@@ -468,7 +468,7 @@ func TestPerformanceClientSearchMudaMathisIntegration(t *testing.T) {
 			ctxPerf,
 			"all",
 			queryStr,
-			nil, nil, nil, nil, nil, nil, nil,
+			nil, nil, nil, nil, nil, nil,
 		)
 		if err != nil {
 			t.Fatalf("live performance search failed: %v", err)
@@ -888,7 +888,7 @@ func TestPerformanceClientSearchMudaMathisIntegration(t *testing.T) {
 			ctxBaseline,
 			"all",
 			targetName,
-			nil, nil, nil, nil, nil, nil, nil,
+			nil, nil, nil, nil, nil, nil,
 		)
 		if err != nil {
 			t.Fatalf("baseline search for synthetic docs failed: %v", err)
@@ -902,7 +902,7 @@ func TestPerformanceClientSearchMudaMathisIntegration(t *testing.T) {
 			ctxPerf,
 			"all",
 			targetName,
-			nil, nil, nil, nil, nil, nil, nil,
+			nil, nil, nil, nil, nil, nil,
 		)
 		if err != nil {
 			t.Fatalf("performance client search for synthetic docs failed: %v", err)

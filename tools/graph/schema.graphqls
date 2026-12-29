@@ -127,7 +127,6 @@ type Facet {
 type PageInfo {
   hasNextPage: Boolean!
   hasPreviousPage: Boolean!
-  currentCursor: String!
   startCursor: String!
   endCursor: String!
 }
@@ -165,7 +164,7 @@ input InFacetTerm {
 
 input InFacet {
     term: InFacetTerm
-    query: InFilter!
+    query: InFilter
 }
 
 input SortField {
@@ -175,6 +174,6 @@ input SortField {
 
 
 type Query {
-  search(searchtype: String!, query: String!, facets: [InFacet!], filter: [InFilter!], vector: [Float!], first: Int, size: Int, cursor: String, sort: [SortField!]): SearchResult!
+  search(searchtype: String!, query: String!, facets: [InFacet!], filter: [InFilter!], first: Int, size: Int, cursor: String, sort: [SortField!]): SearchResult!
   mediathekEntries(signatures: [String!]!): [MediathekFullEntry!]
 }

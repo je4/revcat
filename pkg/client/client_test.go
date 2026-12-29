@@ -22,7 +22,7 @@ type mockResolver struct {
 	err     error
 }
 
-func (m *mockResolver) Search(_ context.Context, _ string, _ string, _ []*model.InFacet, _ []*model.InFilter, _ []float64, _ *int, _ *int, _ *string, _ []*model.SortField) (*model.SearchResult, error) {
+func (m *mockResolver) Search(_ context.Context, _ string, _ string, _ []*model.InFacet, _ []*model.InFilter, _ *int, _ *int, _ *string, _ []*model.SortField) (*model.SearchResult, error) {
 	return nil, m.err
 }
 

@@ -66,7 +66,7 @@ func (b *badgerResolver) LoadEntries(_ context.Context, signatures []string) ([]
 }
 
 // Search is not implemented for badgerResolver and always returns an error.
-func (b *badgerResolver) Search(_ context.Context, _ string, _ string, _ []*model.InFacet, _ []*model.InFilter, _ []float64, _ *int, _ *int, _ *string, _ []*model.SortField) (*model.SearchResult, error) {
+func (b *badgerResolver) Search(_ context.Context, _ string, _ string, _ []*model.InFacet, _ []*model.InFilter, _ *int, _ *int, _ *string, _ []*model.SortField) (*model.SearchResult, error) {
 	return nil, errors.Errorf("badgerResolver::Search not implemented")
 }
 
@@ -152,10 +152,6 @@ func (b *badgerResolver) MediathekEntries(ctx context.Context, signatures []stri
 		result = append(result, b.sourceToMediathekFullEntry(&doc))
 	}
 	return result, nil
-}
-
-func (b *badgerResolver) VectorSearch(_ context.Context, _ []float64, _ []*model.InFacet, _ *int, _ *int, _ *string) (*model.SearchResult, error) {
-	return nil, errors.Errorf("badgerResolver::VectorSearch not implemented")
 }
 
 func (b *badgerResolver) ReferencesFull(ctx context.Context, obj *model.MediathekFullEntry) ([]*model.MediathekBaseEntry, error) {

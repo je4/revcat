@@ -12,9 +12,9 @@ import (
 // Resolver abstracts search, entry retrieval, reference expansion, and CRUD
 // persistence over catalog metadata backends.
 type Resolver interface {
-	// Search executes a catalog search with optional facets, filters, vector
-	// similarity, pagination, and sorting.
-	Search(ctx context.Context, searchType string, query string, facets []*model.InFacet, filter []*model.InFilter, vector []float64, first *int, size *int, cursor *string, sort []*model.SortField) (*model.SearchResult, error)
+	// Search executes a catalog search with optional facets, filters,
+	// pagination, and sorting.
+	Search(ctx context.Context, searchType string, query string, facets []*model.InFacet, filter []*model.InFilter, first *int, size *int, cursor *string, sort []*model.SortField) (*model.SearchResult, error)
 
 	// MediathekEntries loads full catalog entries for the given signatures.
 	MediathekEntries(ctx context.Context, signatures []string) ([]*model.MediathekFullEntry, error)

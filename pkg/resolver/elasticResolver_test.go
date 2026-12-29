@@ -43,7 +43,7 @@ func TestElasticResolver_AddedBoost(t *testing.T) {
 				client := &config.Client{Name: "test", AddedBoost: enabled, FieldWeights: map[string]map[string]float64{"[persons].role": {"author": 3}}}
 				r := NewElasticResolver(elastic, "test", []*config.Client{client}, nil, nil, nil)
 				ctx := context.WithValue(context.Background(), "client", client.Name)
-				if _, err := r.Search(ctx, "all", query, nil, nil, nil, nil, nil, nil, nil); err != nil {
+				if _, err := r.Search(ctx, "all", query, nil, nil, nil, nil, nil, nil); err != nil {
 					t.Fatal(err)
 				}
 				if enabled {
@@ -276,7 +276,7 @@ func TestElasticResolver_FunctionScoreQueryGeneration(t *testing.T) {
 	ctx := context.WithValue(context.Background(), "client", client.Name)
 
 	query := "Max Mustermann"
-	if _, err := r.Search(ctx, "all", query, nil, nil, nil, nil, nil, nil, nil); err != nil {
+	if _, err := r.Search(ctx, "all", query, nil, nil, nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -375,7 +375,7 @@ func TestElasticResolver_FieldWeightsPrecedence(t *testing.T) {
 
 	// 1. Client with custom weights
 	ctxCustom := context.WithValue(context.Background(), "client", clientCustom.Name)
-	if _, err := r.Search(ctxCustom, "all", "test", nil, nil, nil, nil, nil, nil, nil); err != nil {
+	if _, err := r.Search(ctxCustom, "all", "test", nil, nil, nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	jsonCustom := string(capturedBody.Query["function_score"])
@@ -385,7 +385,7 @@ func TestElasticResolver_FieldWeightsPrecedence(t *testing.T) {
 
 	// 2. Client with fallback to global weights
 	ctxFallback := context.WithValue(context.Background(), "client", clientFallback.Name)
-	if _, err := r.Search(ctxFallback, "all", "test", nil, nil, nil, nil, nil, nil, nil); err != nil {
+	if _, err := r.Search(ctxFallback, "all", "test", nil, nil, nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	jsonFallback := string(capturedBody.Query["function_score"])
@@ -495,7 +495,7 @@ func TestElasticResolver_SearchWeightsPrecedence(t *testing.T) {
 
 	// 1. Client with custom weight for title (should be 9.0) and global weight for persons.name (should be 8.0)
 	ctxCustom := context.WithValue(context.Background(), "client", clientCustom.Name)
-	if _, err := r.Search(ctxCustom, "all", "test", nil, nil, nil, nil, nil, nil, nil); err != nil {
+	if _, err := r.Search(ctxCustom, "all", "test", nil, nil, nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	bodyBytes, _ := json.Marshal(capturedBody)
@@ -509,7 +509,7 @@ func TestElasticResolver_SearchWeightsPrecedence(t *testing.T) {
 
 	// 2. Client fallback: global weight for title (7.0) and fallback for tags (default 2.0)
 	ctxFallback := context.WithValue(context.Background(), "client", clientFallback.Name)
-	if _, err := r.Search(ctxFallback, "all", "test", nil, nil, nil, nil, nil, nil, nil); err != nil {
+	if _, err := r.Search(ctxFallback, "all", "test", nil, nil, nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	bodyBytesFallback, _ := json.Marshal(capturedBody)
@@ -556,7 +556,7 @@ func TestElasticResolver_SearchWeightsFulltext(t *testing.T) {
 	r := NewElasticResolver(elastic, "test_index", []*config.Client{client}, nil, nil, nil)
 	ctx := context.WithValue(context.Background(), "client", client.Name)
 
-	if _, err := r.Search(ctx, "fulltext", "test query", nil, nil, nil, nil, nil, nil, nil); err != nil {
+	if _, err := r.Search(ctx, "fulltext", "test query", nil, nil, nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 
@@ -704,7 +704,7 @@ func TestElasticResolver_EmptyQueryAcrossClients(t *testing.T) {
 		ctx = context.WithValue(ctx, "groups", []string{"global/guest"})
 		size := 20
 		first := 5
-		res, err := r.Search(ctx, "all", "", nil, nil, nil, &first, &size, nil, nil)
+		res, err := r.Search(ctx, "all", "", nil, nil, &first, &size, nil, nil)
 		if err != nil {
 			t.Fatalf("Search failed: %v", err)
 		}
@@ -742,7 +742,7 @@ func TestElasticResolver_EmptyQueryAcrossClients(t *testing.T) {
 	t.Run("ink_client_empty_query", func(t *testing.T) {
 		ctx := context.WithValue(context.Background(), "client", "ink")
 		ctx = context.WithValue(ctx, "groups", []string{"global/guest"})
-		res, err := r.Search(ctx, "all", "", nil, nil, nil, nil, nil, nil, nil)
+		res, err := r.Search(ctx, "all", "", nil, nil, nil, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("Search failed: %v", err)
 		}
@@ -763,7 +763,7 @@ func TestElasticResolver_EmptyQueryAcrossClients(t *testing.T) {
 	t.Run("baseline_client_empty_query", func(t *testing.T) {
 		ctx := context.WithValue(context.Background(), "client", "default_baseline")
 		ctx = context.WithValue(ctx, "groups", []string{"global/guest"})
-		res, err := r.Search(ctx, "all", "", nil, nil, nil, nil, nil, nil, nil)
+		res, err := r.Search(ctx, "all", "", nil, nil, nil, nil, nil, nil)
 		if err != nil {
 			t.Fatalf("Search failed: %v", err)
 		}
@@ -810,7 +810,7 @@ func TestElasticResolver_HitScoreMapping(t *testing.T) {
 	ctx := context.WithValue(context.Background(), "client", client.Name)
 	ctx = context.WithValue(ctx, "groups", []string{"global/guest"})
 
-	res, err := r.Search(ctx, "all", "test", nil, nil, nil, nil, nil, nil, nil)
+	res, err := r.Search(ctx, "all", "test", nil, nil, nil, nil, nil, nil)
 	if err != nil {
 		t.Fatalf("unexpected error: %v", err)
 	}
