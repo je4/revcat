@@ -689,7 +689,6 @@ type Search_Search_Edges struct {
 	Extra    []*KeyValueFragment    `json:"extra,omitempty" graphql:"extra"`
 	ID       string                 `json:"id" graphql:"id"`
 	Media    []*MediaListFragment   `json:"media,omitempty" graphql:"media"`
-	Notes    []*NoteFragment        `json:"notes,omitempty" graphql:"notes"`
 	Score    *float64               `json:"score,omitempty" graphql:"score"`
 }
 
@@ -728,12 +727,6 @@ func (t *Search_Search_Edges) GetMedia() []*MediaListFragment {
 		t = &Search_Search_Edges{}
 	}
 	return t.Media
-}
-func (t *Search_Search_Edges) GetNotes() []*NoteFragment {
-	if t == nil {
-		t = &Search_Search_Edges{}
-	}
-	return t.Notes
 }
 func (t *Search_Search_Edges) GetScore() *float64 {
 	if t == nil {
@@ -950,9 +943,6 @@ const SearchDocument = `query search ($input: SearchInput!, $page: PageInput) {
 			base {
 				... MediathekBaseFragment
 			}
-			notes {
-				... NoteFragment
-			}
 			abstract {
 				... MultiLangFragment
 			}
@@ -1053,10 +1043,6 @@ fragment ReferenceFragment on Reference {
 	type
 	title
 	signature
-}
-fragment NoteFragment on Note {
-	title
-	text
 }
 fragment KeyValueFragment on KeyValue {
 	key

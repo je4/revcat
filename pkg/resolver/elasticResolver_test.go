@@ -920,7 +920,7 @@ func TestElasticResolver_SourceExcludes(t *testing.T) {
 	}
 
 	got := strings.Split(rawQuery, ",")
-	for _, want := range []string{"title_vector", "content_vector", "media.*.fulltext", "meta", "statistics", "queries"} {
+	for _, want := range []string{"title_vector", "content_vector", "media.*.fulltext", "meta", "statistics", "queries", "notes"} {
 		found := false
 		for _, field := range got {
 			if field == want {

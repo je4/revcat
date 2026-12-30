@@ -10,9 +10,6 @@ query search($input: SearchInput!, $page: PageInput) {
             base {
                 ...MediathekBaseFragment
             }
-            notes {
-                ...NoteFragment
-            }
             abstract {
                 ...MultiLangFragment
             }
