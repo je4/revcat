@@ -22,9 +22,6 @@ query search($input: SearchInput!, $page: PageInput) {
             media {
                 ...MediaListFragment
             }
-            referencesFull {
-                ...MediathekBaseFragment
-            }
             __typename
         }
         facets {

@@ -733,7 +733,7 @@ func (r *ElasticResolver) Search(
 
 	elasticQuery := r.elastic.Search().
 		Index(r.index).
-		SourceExcludes_("title_vector", "content_vector").
+		SourceExcludes_("title_vector", "content_vector", "media.*.fulltext", "meta", "statistics", "queries").
 		Request(searchRequest).
 		From(from).
 		Size(num)

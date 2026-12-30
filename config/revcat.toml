@@ -11,7 +11,7 @@ syncjwtkey = "%%SYNC_KEY%%"
 endpoint = ["https://elastic.med.campusderkuenste.ch/"]
 index = "fhnw_ink"
 apikey = "%%ELASTIC_APIKEY%%"
-debug = true
+debug = false
 
 [client.performance]
 apikey = "%%TEST.APIKEY%%"

@@ -893,3 +893,43 @@ func TestElasticResolver_CustomAndBoostAndRecencyBoost(t *testing.T) {
 		t.Errorf("expected custom recencyboost tier (14d/2d/0.3), got: %s", body)
 	}
 }
+
+func TestElasticResolver_SourceExcludes(t *testing.T) {
+	var rawQuery string
+	elastic, err := elasticsearch.NewTypedClient(elasticsearch.Config{
+		Transport: searchCaptureTransport(func(req *http.Request) (*http.Response, error) {
+			rawQuery = req.URL.Query().Get("_source_excludes")
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"X-Elastic-Product": []string{"Elasticsearch"}},
+				Body:       io.NopCloser(strings.NewReader(`{"hits":{"total":{"value":0,"relation":"eq"},"hits":[]}}`)),
+			}, nil
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client := &config.Client{Name: "test", Groups: []string{"global/guest"}}
+	r := NewElasticResolver(elastic, "test_index", map[string]*config.Client{client.Name: client}, nil)
+	ctx := context.WithValue(context.Background(), ContextKeyClient, client.Name)
+	ctx = context.WithValue(ctx, ContextKeyGroups, []string{"global/guest"})
+
+	if _, err := r.Search(ctx, "all", "test", nil, nil, nil, nil, nil, nil); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+
+	got := strings.Split(rawQuery, ",")
+	for _, want := range []string{"title_vector", "content_vector", "media.*.fulltext", "meta", "statistics", "queries"} {
+		found := false
+		for _, field := range got {
+			if field == want {
+				found = true
+				break
+			}
+		}
+		if !found {
+			t.Errorf("expected _source_excludes to contain %q, got %q", want, rawQuery)
+		}
+	}
+}

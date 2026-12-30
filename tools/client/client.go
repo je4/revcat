@@ -279,7 +279,6 @@ type MediaItemFragment struct {
 	Type        string  `json:"type" graphql:"type"`
 	URI         string  `json:"uri" graphql:"uri"`
 	Orientation int64   `json:"orientation" graphql:"orientation"`
-	Fulltext    *string `json:"fulltext,omitempty" graphql:"fulltext"`
 	Width       int64   `json:"width" graphql:"width"`
 	Height      int64   `json:"height" graphql:"height"`
 }
@@ -319,12 +318,6 @@ func (t *MediaItemFragment) GetOrientation() int64 {
 		t = &MediaItemFragment{}
 	}
 	return t.Orientation
-}
-func (t *MediaItemFragment) GetFulltext() *string {
-	if t == nil {
-		t = &MediaItemFragment{}
-	}
-	return t.Fulltext
 }
 func (t *MediaItemFragment) GetWidth() int64 {
 	if t == nil {
@@ -689,34 +682,15 @@ func (t *Search_Search_Edges_Base_MediathekBaseFragment_ACL) GetName() string {
 	return t.Name
 }
 
-type Search_Search_Edges_ReferencesFull_MediathekBaseFragment_ACL struct {
-	Groups []string `json:"groups" graphql:"groups"`
-	Name   string   `json:"name" graphql:"name"`
-}
-
-func (t *Search_Search_Edges_ReferencesFull_MediathekBaseFragment_ACL) GetGroups() []string {
-	if t == nil {
-		t = &Search_Search_Edges_ReferencesFull_MediathekBaseFragment_ACL{}
-	}
-	return t.Groups
-}
-func (t *Search_Search_Edges_ReferencesFull_MediathekBaseFragment_ACL) GetName() string {
-	if t == nil {
-		t = &Search_Search_Edges_ReferencesFull_MediathekBaseFragment_ACL{}
-	}
-	return t.Name
-}
-
 type Search_Search_Edges struct {
-	Typename       *string                  `json:"__typename,omitempty" graphql:"__typename"`
-	Abstract       []*MultiLangFragment     `json:"abstract,omitempty" graphql:"abstract"`
-	Base           *MediathekBaseFragment   `json:"base" graphql:"base"`
-	Extra          []*KeyValueFragment      `json:"extra,omitempty" graphql:"extra"`
-	ID             string                   `json:"id" graphql:"id"`
-	Media          []*MediaListFragment     `json:"media,omitempty" graphql:"media"`
-	Notes          []*NoteFragment          `json:"notes,omitempty" graphql:"notes"`
-	ReferencesFull []*MediathekBaseFragment `json:"referencesFull,omitempty" graphql:"referencesFull"`
-	Score          *float64                 `json:"score,omitempty" graphql:"score"`
+	Typename *string                `json:"__typename,omitempty" graphql:"__typename"`
+	Abstract []*MultiLangFragment   `json:"abstract,omitempty" graphql:"abstract"`
+	Base     *MediathekBaseFragment `json:"base" graphql:"base"`
+	Extra    []*KeyValueFragment    `json:"extra,omitempty" graphql:"extra"`
+	ID       string                 `json:"id" graphql:"id"`
+	Media    []*MediaListFragment   `json:"media,omitempty" graphql:"media"`
+	Notes    []*NoteFragment        `json:"notes,omitempty" graphql:"notes"`
+	Score    *float64               `json:"score,omitempty" graphql:"score"`
 }
 
 func (t *Search_Search_Edges) GetTypename() *string {
@@ -760,12 +734,6 @@ func (t *Search_Search_Edges) GetNotes() []*NoteFragment {
 		t = &Search_Search_Edges{}
 	}
 	return t.Notes
-}
-func (t *Search_Search_Edges) GetReferencesFull() []*MediathekBaseFragment {
-	if t == nil {
-		t = &Search_Search_Edges{}
-	}
-	return t.ReferencesFull
 }
 func (t *Search_Search_Edges) GetScore() *float64 {
 	if t == nil {
@@ -929,7 +897,6 @@ fragment MediaItemFragment on Media {
 	type
 	uri
 	orientation
-	fulltext
 	width
 	height
 }
@@ -994,9 +961,6 @@ const SearchDocument = `query search ($input: SearchInput!, $page: PageInput) {
 			}
 			media {
 				... MediaListFragment
-			}
-			referencesFull {
-				... MediathekBaseFragment
 			}
 			__typename
 		}
@@ -1082,7 +1046,6 @@ fragment MediaItemFragment on Media {
 	type
 	uri
 	orientation
-	fulltext
 	width
 	height
 }
