@@ -51,20 +51,6 @@ Scans all Elasticsearch documents matching a client's base filter and aggregates
 | `-client` | `performance` | Client name used for `BuildBaseFilter` |
 | `-csv` | `""` | Optional output path for CSV report (durations in minutes) |
 
-### `cmd/zoomimage` — Collage Generator
-
-Fetches resized thumbnails from a configured Mediaserver for every media item matching a client's base filter, shuffles them, and renders a PNG collage along with coordinate index files in `collagepath`:
-
-- `collage.png` — Combined RGBA image collage
-- `collage.json` — Map of signature → list of `image.Rectangle`
-- `collage.jsonl` — One JSON object per line (`{"signature": ..., "rects": [...]}`)
-- `signatures.txt` — List of included signatures
-
-| Flag | Default | Description |
-| :--- | :--- | :--- |
-| `-config` | `""` (embedded `config/revcat.toml`) | Path to TOML configuration file |
-| `-client` | `test` | Client name used for `BuildBaseFilter` |
-
 ### `cmd/scripter` — SQL Helper Script
 
 Queries Elasticsearch for public (`acl.content.keyword = "global/guest"`) records matching `signature.keyword` wildcard `zotero2-2486551*`, parses `mediaserver:<collection>/<signature>` URIs, and prints PostgreSQL `UPDATE master SET public=true ...` statements to stdout.
@@ -95,10 +81,6 @@ Values of type `config.EnvString` support `%%ENV_VAR%%` placeholders resolved fr
 | `tlscert` / `tlskey` | `string` | Paths to PEM certificate and key (empty uses embedded localhost cert) |
 | `badger` | `string` | Directory path for BadgerDB database |
 | `syncjwtkey` | `EnvString` | Shared HMAC secret protecting `/rest/*` endpoints |
-| `zoomimageheight` | `int` | Thumbnail height in pixels (`ZoomConfig` / `cmd/zoomimage`) |
-| `aspectratio` | `float64` | Target collage width/height ratio (`ZoomConfig`) |
-| `mediaserver` | `string` | Base URL of the Mediaserver (`ZoomConfig`) |
-| `collagepath` | `string` | Output directory for collage artifacts (`ZoomConfig`) |
 
 ### `[elasticsearch]`
 

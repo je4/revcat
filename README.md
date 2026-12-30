@@ -86,7 +86,6 @@ revcat/
 │   ├── revcatbuildlocal/  # Elasticsearch -> BadgerDB snapshot builder
 │   ├── create_rest_token/ # HS256 Bearer JWT generator for REST API
 │   ├── stats/             # Collection & media duration statistics (CSV/stdout)
-│   ├── zoomimage/         # Mediaserver thumbnail collage generator
 │   ├── scripter/          # SQL UPDATE script generator for public media assets
 │   └── csv2json/          # thema_label.csv -> thema_label.json converter
 ├── config/                # TOML config structs, loader, and embedded revcat.toml

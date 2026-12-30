@@ -18,10 +18,6 @@ flowchart TD
     CmdStats --> Resolver
     CmdStats --> SourceType[pkg/sourcetype]
 
-    CmdZoom[cmd/zoomimage] --> Config
-    CmdZoom --> Resolver
-    CmdZoom --> SourceType
-
     CmdScripter[cmd/scripter] --> Config
     CmdScripter --> SourceType
 
@@ -50,7 +46,7 @@ flowchart TD
 - **Files:** `config/config.go`, `config/embed.go`, `config/revcat.toml`
 - Defines TOML configuration structures:
   - `RevCatConfig`: server addresses, TLS paths, log settings, Badger path, Elasticsearch settings, `Client` list, and `SyncJWTKey`.
-  - `ZoomConfig`: extended config used by `cmd/zoomimage` and `cmd/stats`.
+  - `ZoomConfig`: extended config used by `cmd/stats`.
   - `ElasticSearchConfig`: endpoints, index, API key, debug flag, global search/field weights.
   - `Client`, `ClientANDQuery`, `ClientOrQuery`: per-client auth keys, JWT settings, base filters, and ranking weights.
 - Provides `LoadConfig[T]`, `LoadRevCatConfig`, and `LoadZoomConfig` with automatic fallback to the current working directory if the requested path is not found in the supplied `fs.FS`.

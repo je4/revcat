@@ -26,17 +26,15 @@ type ClientANDQuery struct {
 // Client configures authentication, ACL defaults, base filtering, and search
 // ranking weights for an individual GraphQL consumer.
 type Client struct {
-	Name           string                        `toml:"name"`
-	Apikey         config.EnvString              `toml:"apikey"`
-	Groups         []string                      `toml:"groups"`
-	AND            []ClientANDQuery              `toml:"and"`
-	JWTKey         config.EnvString              `toml:"jwtkey"`
-	JWTAlgs        []string                      `toml:"jwtalg"`
-	JWTMaxAge      config.Duration               `toml:"jwtmaxage"`
-	SearchWeights  map[string]float64            `toml:"searchweights"`
-	FieldWeights   map[string]map[string]float64 `toml:"fieldweights"`
-	AddedBoost     bool                          `toml:"addedboost"`
-	ContentWeights map[string]float64            `toml:"contentweights"`
+	Name          string                        `toml:"name"`
+	Apikey        config.EnvString              `toml:"apikey"`
+	Groups        []string                      `toml:"groups"`
+	AND           []ClientANDQuery              `toml:"and"`
+	JWTKey        config.EnvString              `toml:"jwtkey"`
+	JWTMaxAge     config.Duration               `toml:"jwtmaxage"`
+	SearchWeights map[string]float64            `toml:"searchweights"`
+	FieldWeights  map[string]map[string]float64 `toml:"fieldweights"`
+	AddedBoost    bool                          `toml:"addedboost"`
 }
 
 // ElasticSearchConfig configures the Elasticsearch connection and global
@@ -50,18 +48,12 @@ type ElasticSearchConfig struct {
 	FieldWeights  map[string]map[string]float64 `toml:"fieldweights"`
 }
 
-// ZoomConfig holds TOML settings used by the collage generator (cmd/zoomimage)
-// and statistics utility (cmd/stats).
+// ZoomConfig holds TOML settings used by the statistics utility (cmd/stats).
 type ZoomConfig struct {
-	LogFile         string              `toml:"logfile"`
-	LogLevel        string              `toml:"loglevel"`
-	ElasticSearch   ElasticSearchConfig `toml:"elasticsearch"`
-	Groups          []string            `toml:"groups"`
-	Client          []*Client           `toml:"client"`
-	ZoomImageHeight int                 `toml:"zoomimageheight"`
-	AspectRatio     float64             `toml:"aspectratio"`
-	Mediaserver     string              `toml:"mediaserver"`
-	CollagePath     string              `toml:"collagepath"`
+	LogFile       string              `toml:"logfile"`
+	LogLevel      string              `toml:"loglevel"`
+	ElasticSearch ElasticSearchConfig `toml:"elasticsearch"`
+	Client        []*Client           `toml:"client"`
 }
 
 // LoadConfig decodes a TOML configuration file from fSys into conf.

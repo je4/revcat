@@ -28,7 +28,6 @@ flowchart TB
     subgraph Storage["Storage & External Services"]
         ES[(Elasticsearch 8)]
         BDB[(BadgerDB v4)]
-        MS[Mediaserver HTTP API]
     end
 
     Web -->|POST /graphql/| Gin
@@ -42,8 +41,6 @@ flowchart TB
     ResIf --> ESRes --> ES
     ResIf --> BadgerRes --> BDB
 
-    Zoom[cmd/zoomimage] --> ES
-    Zoom --> MS
     Builder[cmd/revcatbuildlocal] --> ES
     Builder --> BDB
 ```
