@@ -13,31 +13,6 @@ index = "fhnw_ink"
 apikey = "%%ELASTIC_APIKEY%%"
 debug = true
 
-[elasticsearch.searchweights]
-"title" = 4.0
-"persons.name" = 4.0
-"collectiontitle" = 2.0
-"series" = 2.0
-"tags" = 2.0
-"category" = 1.5
-"abstract" = 1.1
-"notes.title" = 1.2
-"notes.note" = 1.0
-"media.*.fulltext" = 1.0
-
-[elasticsearch.fieldweights."[persons].role"]
-"author" = 3.0
-"artist" = 2.5
-"director" = 2.5
-"performer" = 2.5
-"composer" = 2.5
-"Composer" = 2.5
-"camera" = 2.0
-"editor" = 1.5
-"creator" = 2.0
-"contributor" = 1.2
-"translator" = 1.1
-
 [[client]]
 name = "performance"
 apikey = "%%TEST.APIKEY%%"

@@ -64,23 +64,16 @@ func main() {
 	if *configfile != "" {
 		cfgFS = os.DirFS(filepath.Dir(*configfile))
 		cfgFile = filepath.Base(*configfile)
-	} else {
-		cfgFS = config.ConfigFS
-		cfgFile = "revcat.toml"
 	}
 
 	conf := &config.RevCatConfig{
-		LogFile:      "",
-		LogLevel:     "DEBUG",
-		LocalAddr:    "localhost:81",
-		ExternalAddr: "http://localhost:81/graphql",
-		Client:       []*config.Client{},
+		Client: []*config.Client{},
 		ElasticSearch: config.ElasticSearchConfig{
 			Debug: false,
 		},
 	}
 
-	if err := config.LoadRevCatConfig(cfgFS, cfgFile, conf); err != nil {
+	if err := config.LoadConfig(cfgFS, cfgFile, conf); err != nil {
 		log.Fatalf("cannot load toml from [%v] %s: %v", cfgFS, cfgFile, err)
 	}
 

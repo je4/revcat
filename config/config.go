@@ -4,7 +4,6 @@ package config
 
 import (
 	"io/fs"
-	"os"
 
 	"emperror.dev/errors"
 	"github.com/BurntSushi/toml"
@@ -51,14 +50,12 @@ type ElasticSearchConfig struct {
 // LoadConfig decodes a TOML configuration file from fSys into conf.
 // If fp does not exist in fSys, it falls back to reading fallback from the
 // current working directory.
-func LoadConfig[T any](fSys fs.FS, fp, fallback string, conf *T) error {
-	if _, err := fs.Stat(fSys, fp); err != nil {
-		path, err := os.Getwd()
-		if err != nil {
-			return errors.Wrap(err, "cannot get current working directory")
-		}
-		fSys = os.DirFS(path)
-		fp = fallback
+func LoadConfig[T any](fSys fs.FS, fp string, conf *T) error {
+	if _, err := toml.Decode(BaseConfig, conf); err != nil {
+		return errors.Wrapf(err, "error loading config file %v", fp)
+	}
+	if fSys == nil || fp == "" {
+		return nil
 	}
 	data, err := fs.ReadFile(fSys, fp)
 	if err != nil {
@@ -87,10 +84,4 @@ type RevCatConfig struct {
 	Client []*Client `toml:"client"`
 
 	SyncJWTKey config.EnvString `toml:"syncjwtkey"`
-}
-
-// LoadRevCatConfig loads a RevCatConfig from fSys, falling back to revcat.toml
-// in the current working directory.
-func LoadRevCatConfig(fSys fs.FS, fp string, conf *RevCatConfig) error {
-	return LoadConfig(fSys, fp, "revcat.toml", conf)
 }
