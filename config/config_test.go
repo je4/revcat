@@ -40,6 +40,12 @@ func TestLoadConfig_DefaultClientOnly(t *testing.T) {
 			t.Errorf("expected default role weight %q=%v, got %v", role, want, got)
 		}
 	}
+	if c.AndBoostWeights["title"] != 10.0 || c.AndBoostWeights["persons.name"] != 5.0 {
+		t.Errorf("unexpected default andboostweights: %v", c.AndBoostWeights)
+	}
+	if len(c.RecencyBoost) != 2 || c.RecencyBoost[0].ScaleDays != 30 || c.RecencyBoost[0].Weight != 0.15 || c.RecencyBoost[1].ScaleDays != 335 || c.RecencyBoost[1].Weight != 0.10 {
+		t.Errorf("unexpected default recencyboost: %+v", c.RecencyBoost)
+	}
 }
 
 func TestLoadConfig_OverrideWithoutClientsKeepsDefault(t *testing.T) {
@@ -134,6 +140,12 @@ apikey = "custom-key"
 	if c.FieldWeights["[persons].role"]["artist"] != 4.0 {
 		t.Errorf("expected inherited fieldweights[[persons].role][artist]=4.0, got %v", c.FieldWeights["[persons].role"]["artist"])
 	}
+	if c.AndBoostWeights["title"] != 10.0 || c.AndBoostWeights["persons.name"] != 5.0 {
+		t.Errorf("expected inherited andboostweights, got %v", c.AndBoostWeights)
+	}
+	if len(c.RecencyBoost) != 2 {
+		t.Errorf("expected 2 inherited recencyboost tiers, got %+v", c.RecencyBoost)
+	}
 }
 
 func TestLoadConfig_ClientMergesWeightsAndRespectsExplicitEmptyValues(t *testing.T) {
@@ -148,6 +160,13 @@ groups = []
 "custom" = 7.5
 [client.custom.fieldweights."[persons].role"]
 "author" = 9.0
+[client.custom.andboostweights]
+"title" = 0.0
+[[client.custom.recencyboost]]
+scaledays = 14
+offsetdays = 0
+decay = 0.5
+weight = 0.25
 `),
 		},
 	}
@@ -182,5 +201,14 @@ groups = []
 	}
 	if c.FieldWeights["type"]["performance"] != 5.0 {
 		t.Errorf("expected inherited fieldweights[type][performance]=5.0, got %v", c.FieldWeights["type"]["performance"])
+	}
+	if w, ok := c.AndBoostWeights["title"]; !ok || w != 0.0 {
+		t.Errorf("expected explicit andboostweights[title]=0.0, got %v (ok=%v)", w, ok)
+	}
+	if c.AndBoostWeights["persons.name"] != 5.0 {
+		t.Errorf("expected inherited andboostweights[persons.name]=5.0, got %v", c.AndBoostWeights["persons.name"])
+	}
+	if len(c.RecencyBoost) != 1 || c.RecencyBoost[0].ScaleDays != 14 || c.RecencyBoost[0].Weight != 0.25 {
+		t.Errorf("expected overridden recencyboost, got %+v", c.RecencyBoost)
 	}
 }

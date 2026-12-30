@@ -72,18 +72,9 @@ func NewElasticResolver(elastic *elasticsearch.TypedClient, index string, client
 	return r
 }
 
-// RecencyBoostTier configures a single Gaussian date-decay boost tier applied
-// to the Elasticsearch dateadded field.
-type RecencyBoostTier struct {
-	ScaleDays  float64
-	OffsetDays float64
-	Decay      float64
-	Weight     float64
-}
-
 // DefaultRecencyBoostTiers defines the default short-term (30d) and long-term
 // (335d) Gaussian recency boost tiers for clients with AddedBoost enabled.
-var DefaultRecencyBoostTiers = []RecencyBoostTier{
+var DefaultRecencyBoostTiers = []config.RecencyBoostTier{
 	{ScaleDays: 30, OffsetDays: 0, Decay: 0.5, Weight: 0.15},
 	{ScaleDays: 335, OffsetDays: 30, Decay: 0.1, Weight: 0.10},
 }
@@ -414,7 +405,6 @@ func (r *ElasticResolver) Search(
 
 	esMust := []types.Query{}
 	esShould := []types.Query{}
-	//var artistBoost float32 = 1.5
 	nestedPrefixes := []string{
 		"persons.",
 		"notes.",
@@ -524,46 +514,40 @@ func (r *ElasticResolver) Search(
 		}
 
 		if searchType == "" || searchType == "all" {
-			esShould = append(esShould,
-				types.Query{
+			getAndBoostWeight := func(name string, fallback float64) float64 {
+				if client != nil && client.AndBoostWeights != nil {
+					if w, ok := client.AndBoostWeights[name]; ok {
+						return w
+					}
+				}
+				return fallback
+			}
+			if w := getAndBoostWeight("title", 10.0); w > 0 {
+				esShould = append(esShould, types.Query{
 					SimpleQueryString: &types.SimpleQueryStringQuery{
 						Query:           query,
-						Fields:          []string{"title^10"},
+						Fields:          []string{fmt.Sprintf("title^%v", w)},
 						AnalyzeWildcard: new(true),
 						DefaultOperator: &operator.And,
 					},
-				},
-				types.Query{
+				})
+			}
+			if w := getAndBoostWeight("persons.name", 5.0); w > 0 {
+				esShould = append(esShould, types.Query{
 					Nested: &types.NestedQuery{
 						Path: "persons",
 						Query: types.Query{
 							SimpleQueryString: &types.SimpleQueryStringQuery{
 								Query:           query,
-								Fields:          []string{"persons.name^5"},
+								Fields:          []string{fmt.Sprintf("persons.name^%v", w)},
 								AnalyzeWildcard: new(true),
 								DefaultOperator: &operator.And,
 							},
 						},
 					},
-				},
-			)
+				})
+			}
 		}
-		/*
-			esShould = append(esShould, types.Query{
-				Nested: &types.NestedQuery{
-					Path: "persons",
-					Query: types.Query{
-						Match: map[string]types.MatchQuery{
-							"persons.name": types.MatchQuery{
-								Query:     query,
-								Fuzziness: "AUTO",
-							},
-						},
-					},
-					Boost: &artistBoost,
-				},
-			})
-		*/
 	}
 
 	searchRequest := &search.Request{}
@@ -685,42 +669,48 @@ func (r *ElasticResolver) Search(
 		}
 	}
 	if client.AddedBoost {
-		dateBoost := func(scale, offset string, decay, weight float64) types.FunctionScore {
-			return types.FunctionScore{
-				Filter: &types.Query{Exists: &types.ExistsQuery{Field: "dateadded"}},
-				Gauss: &types.DateDecayFunction{
-					DecayFunctionBaseDateMathDuration: map[string]types.DecayPlacementDateMathDuration{
-						"dateadded": {
-							Origin: new("now"),
-							Scale:  scale,
-							Offset: offset,
-							Decay:  new(types.Float64(decay)),
+		tiers := client.RecencyBoost
+		if tiers == nil {
+			tiers = DefaultRecencyBoostTiers
+		}
+		if len(tiers) > 0 {
+			dateBoost := func(scale, offset string, decay, weight float64) types.FunctionScore {
+				return types.FunctionScore{
+					Filter: &types.Query{Exists: &types.ExistsQuery{Field: "dateadded"}},
+					Gauss: &types.DateDecayFunction{
+						DecayFunctionBaseDateMathDuration: map[string]types.DecayPlacementDateMathDuration{
+							"dateadded": {
+								Origin: new("now"),
+								Scale:  scale,
+								Offset: offset,
+								Decay:  new(types.Float64(decay)),
+							},
 						},
 					},
-				},
-				Weight: new(types.Float64(weight)),
+					Weight: new(types.Float64(weight)),
+				}
 			}
-		}
-		functions := make([]types.FunctionScore, 0, len(DefaultRecencyBoostTiers)+1)
-		for _, tier := range DefaultRecencyBoostTiers {
-			functions = append(functions, dateBoost(
-				fmt.Sprintf("%.0fd", tier.ScaleDays),
-				fmt.Sprintf("%.0fd", tier.OffsetDays),
-				tier.Decay,
-				tier.Weight,
-			))
-		}
-		// Without a matching function Elasticsearch defaults to 1.
-		// This keeps the bonus at zero when dateadded is missing.
-		functions = append(functions, types.FunctionScore{Weight: new(types.Float64(0))})
-		// Add the recency bonus after any role weighting.
-		searchRequest.Query = &types.Query{
-			FunctionScore: &types.FunctionScoreQuery{
-				Query:     searchRequest.Query,
-				Functions: functions,
-				ScoreMode: &functionscoremode.Sum,
-				BoostMode: &functionboostmode.Sum,
-			},
+			functions := make([]types.FunctionScore, 0, len(tiers)+1)
+			for _, tier := range tiers {
+				functions = append(functions, dateBoost(
+					fmt.Sprintf("%.0fd", tier.ScaleDays),
+					fmt.Sprintf("%.0fd", tier.OffsetDays),
+					tier.Decay,
+					tier.Weight,
+				))
+			}
+			// Without a matching function Elasticsearch defaults to 1.
+			// This keeps the bonus at zero when dateadded is missing.
+			functions = append(functions, types.FunctionScore{Weight: new(types.Float64(0))})
+			// Add the recency bonus after any role weighting.
+			searchRequest.Query = &types.Query{
+				FunctionScore: &types.FunctionScoreQuery{
+					Query:     searchRequest.Query,
+					Functions: functions,
+					ScoreMode: &functionscoremode.Sum,
+					BoostMode: &functionboostmode.Sum,
+				},
+			}
 		}
 	}
 	sorts := []*types.SortOptions{}
@@ -740,29 +730,6 @@ func (r *ElasticResolver) Search(
 		}}
 		sorts = append(sorts, sort)
 	}
-	/*
-		if searchRequest.Query != nil {
-			boostQuery := &types.Query{
-				Boosting: &types.BoostingQuery{
-					Positive: searchRequest.Query,
-					Negative: &types.Query{
-						Bool: &types.BoolQuery{
-							MustNot: []types.Query{
-								types.Query{
-									Exists: &types.ExistsQuery{
-										Field: "poster",
-									},
-								},
-							},
-						},
-					},
-					NegativeBoost: 0.85,
-				},
-			}
-			searchRequest.Query = boostQuery
-		}
-
-	*/
 
 	elasticQuery := r.elastic.Search().
 		Index(r.index).

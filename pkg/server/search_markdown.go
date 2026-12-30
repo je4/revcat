@@ -33,7 +33,7 @@ func truncateString(s string, maxLen int) string {
 
 // calculateDateAddedBoost mirrors the tiered Gaussian recency boost applied
 // by ElasticResolver when a client has AddedBoost enabled.
-func calculateDateAddedBoost(dateAddedStr string, now time.Time) (float64, *time.Time) {
+func calculateDateAddedBoost(dateAddedStr string, now time.Time, tiers []config.RecencyBoostTier) (float64, *time.Time) {
 	if dateAddedStr == "" {
 		return 0.0, nil
 	}
@@ -61,8 +61,11 @@ func calculateDateAddedBoost(dateAddedStr string, now time.Time) (float64, *time
 		diff = 0
 	}
 
+	if tiers == nil {
+		tiers = resolver.DefaultRecencyBoostTiers
+	}
 	var totalBoost float64
-	for _, tier := range resolver.DefaultRecencyBoostTiers {
+	for _, tier := range tiers {
 		if diff <= tier.OffsetDays {
 			totalBoost += tier.Weight
 			continue
@@ -183,7 +186,11 @@ func renderSearchMarkdown(query string, clientName string, baselineName string, 
 				if base.DateAdded != nil {
 					dateAddedStr = *base.DateAdded
 				}
-				boost, parsedTime := calculateDateAddedBoost(dateAddedStr, now)
+				var tiers []config.RecencyBoostTier
+				if clientConfig != nil {
+					tiers = clientConfig.RecencyBoost
+				}
+				boost, parsedTime := calculateDateAddedBoost(dateAddedStr, now, tiers)
 				dateAddedBoost = boost
 				if parsedTime != nil {
 					dateAddedDesc = fmt.Sprintf("%s (+%.2f)", parsedTime.Format("2006-01-02"), boost)

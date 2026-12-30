@@ -43,3 +43,18 @@ jwtmaxage = "10m"
 "editor" = 1.5
 "creator" = 2.0
 "translator" = 1.1
+[client.default.andboostweights]
+"title" = 10.0
+"persons.name" = 5.0
+
+[[client.default.recencyboost]]
+scaledays = 30
+offsetdays = 0
+decay = 0.5
+weight = 0.15
+
+[[client.default.recencyboost]]
+scaledays = 335
+offsetdays = 30
+decay = 0.1
+weight = 0.10

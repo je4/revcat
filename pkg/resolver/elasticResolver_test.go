@@ -844,3 +844,52 @@ func TestElasticResolver_DeduplicateExistsFilters(t *testing.T) {
 		t.Errorf("expected 1 exists(signature) in aggs.vocabulary.filter.bool.filter, got %d (%+v)", got, vocabAgg.Filter.Bool.Filter)
 	}
 }
+
+func TestElasticResolver_CustomAndBoostAndRecencyBoost(t *testing.T) {
+	var rawBody []byte
+	elastic, err := elasticsearch.NewTypedClient(elasticsearch.Config{
+		Transport: searchCaptureTransport(func(req *http.Request) (*http.Response, error) {
+			var readErr error
+			rawBody, readErr = io.ReadAll(req.Body)
+			if readErr != nil {
+				t.Fatal(readErr)
+			}
+			return &http.Response{
+				StatusCode: http.StatusOK,
+				Header:     http.Header{"X-Elastic-Product": []string{"Elasticsearch"}},
+				Body:       io.NopCloser(strings.NewReader(`{"hits":{"total":{"value":0,"relation":"eq"},"hits":[]}}`)),
+			}, nil
+		}),
+	})
+	if err != nil {
+		t.Fatal(err)
+	}
+
+	client := &config.Client{
+		Name:       "custom",
+		AddedBoost: true,
+		AndBoostWeights: map[string]float64{
+			"title":        0.0,
+			"persons.name": 12.0,
+		},
+		RecencyBoost: []config.RecencyBoostTier{
+			{ScaleDays: 14, OffsetDays: 2, Decay: 0.4, Weight: 0.3},
+		},
+	}
+	r := NewElasticResolver(elastic, "test_index", map[string]*config.Client{client.Name: client}, nil)
+	ctx := context.WithValue(context.Background(), ContextKeyClient, client.Name)
+
+	if _, err := r.Search(ctx, "all", "test query", nil, nil, nil, nil, nil, nil); err != nil {
+		t.Fatalf("unexpected error: %v", err)
+	}
+	body := string(rawBody)
+	if strings.Contains(body, `"title^10"`) {
+		t.Errorf("expected title AND-boost to be disabled, got: %s", body)
+	}
+	if !strings.Contains(body, `"persons.name^12"`) {
+		t.Errorf("expected custom persons.name^12 AND-boost, got: %s", body)
+	}
+	if !strings.Contains(body, `"scale":"14d"`) || !strings.Contains(body, `"offset":"2d"`) || !strings.Contains(body, `"weight":0.3`) {
+		t.Errorf("expected custom recencyboost tier (14d/2d/0.3), got: %s", body)
+	}
+}

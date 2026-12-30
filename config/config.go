@@ -24,18 +24,29 @@ type ClientANDQuery struct {
 	OR []ClientOrQuery `toml:"or"`
 }
 
+// RecencyBoostTier configures a single Gaussian date-decay boost tier applied
+// to the Elasticsearch dateadded field.
+type RecencyBoostTier struct {
+	ScaleDays  float64 `toml:"scaledays"`
+	OffsetDays float64 `toml:"offsetdays"`
+	Decay      float64 `toml:"decay"`
+	Weight     float64 `toml:"weight"`
+}
+
 // Client configures authentication, ACL defaults, base filtering, and search
 // ranking weights for an individual GraphQL consumer.
 type Client struct {
-	Name          string                        `toml:"name"`
-	Apikey        config.EnvString              `toml:"apikey"`
-	Groups        []string                      `toml:"groups"`
-	AND           []ClientANDQuery              `toml:"and"`
-	JWTKey        config.EnvString              `toml:"jwtkey"`
-	JWTMaxAge     config.Duration               `toml:"jwtmaxage"`
-	SearchWeights map[string]float64            `toml:"searchweights"`
-	FieldWeights  map[string]map[string]float64 `toml:"fieldweights"`
-	AddedBoost    bool                          `toml:"addedboost"`
+	Name            string                        `toml:"name"`
+	Apikey          config.EnvString              `toml:"apikey"`
+	Groups          []string                      `toml:"groups"`
+	AND             []ClientANDQuery              `toml:"and"`
+	JWTKey          config.EnvString              `toml:"jwtkey"`
+	JWTMaxAge       config.Duration               `toml:"jwtmaxage"`
+	SearchWeights   map[string]float64            `toml:"searchweights"`
+	FieldWeights    map[string]map[string]float64 `toml:"fieldweights"`
+	AndBoostWeights map[string]float64            `toml:"andboostweights"`
+	AddedBoost      bool                          `toml:"addedboost"`
+	RecencyBoost    []RecencyBoostTier            `toml:"recencyboost"`
 }
 
 // ElasticSearchConfig configures the Elasticsearch connection.
@@ -105,14 +116,16 @@ func cloneClient(src *Client) *Client {
 		return nil
 	}
 	dst := &Client{
-		Name:          src.Name,
-		Apikey:        src.Apikey,
-		Groups:        slices.Clone(src.Groups),
-		AND:           cloneClientAND(src.AND),
-		JWTKey:        src.JWTKey,
-		JWTMaxAge:     src.JWTMaxAge,
-		SearchWeights: maps.Clone(src.SearchWeights),
-		AddedBoost:    src.AddedBoost,
+		Name:            src.Name,
+		Apikey:          src.Apikey,
+		Groups:          slices.Clone(src.Groups),
+		AND:             cloneClientAND(src.AND),
+		JWTKey:          src.JWTKey,
+		JWTMaxAge:       src.JWTMaxAge,
+		SearchWeights:   maps.Clone(src.SearchWeights),
+		AndBoostWeights: maps.Clone(src.AndBoostWeights),
+		AddedBoost:      src.AddedBoost,
+		RecencyBoost:    slices.Clone(src.RecencyBoost),
 	}
 	if src.FieldWeights != nil {
 		dst.FieldWeights = make(map[string]map[string]float64, len(src.FieldWeights))
