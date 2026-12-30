@@ -48,14 +48,6 @@ type ElasticSearchConfig struct {
 	FieldWeights  map[string]map[string]float64 `toml:"fieldweights"`
 }
 
-// ZoomConfig holds TOML settings used by the statistics utility (cmd/stats).
-type ZoomConfig struct {
-	LogFile       string              `toml:"logfile"`
-	LogLevel      string              `toml:"loglevel"`
-	ElasticSearch ElasticSearchConfig `toml:"elasticsearch"`
-	Client        []*Client           `toml:"client"`
-}
-
 // LoadConfig decodes a TOML configuration file from fSys into conf.
 // If fp does not exist in fSys, it falls back to reading fallback from the
 // current working directory.
@@ -76,12 +68,6 @@ func LoadConfig[T any](fSys fs.FS, fp, fallback string, conf *T) error {
 		return errors.Wrapf(err, "error loading config file %v", fp)
 	}
 	return nil
-}
-
-// LoadZoomConfig loads a ZoomConfig from fSys, falling back to zoomimage.toml
-// in the current working directory.
-func LoadZoomConfig(fSys fs.FS, fp string, conf *ZoomConfig) error {
-	return LoadConfig(fSys, fp, "zoomimage.toml", conf)
 }
 
 // RevCatConfig holds runtime configuration for the main RevCat server and

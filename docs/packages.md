@@ -46,10 +46,9 @@ flowchart TD
 - **Files:** `config/config.go`, `config/embed.go`, `config/revcat.toml`
 - Defines TOML configuration structures:
   - `RevCatConfig`: server addresses, TLS paths, log settings, Badger path, Elasticsearch settings, `Client` list, and `SyncJWTKey`.
-  - `ZoomConfig`: extended config used by `cmd/stats`.
   - `ElasticSearchConfig`: endpoints, index, API key, debug flag, global search/field weights.
   - `Client`, `ClientANDQuery`, `ClientOrQuery`: per-client auth keys, JWT settings, base filters, and ranking weights.
-- Provides `LoadConfig[T]`, `LoadRevCatConfig`, and `LoadZoomConfig` with automatic fallback to the current working directory if the requested path is not found in the supplied `fs.FS`.
+- Provides `LoadConfig[T]` and `LoadRevCatConfig` with automatic fallback to the current working directory if the requested path is not found in the supplied `fs.FS`.
 - Embeds default `revcat.toml` via `ConfigFS`.
 
 ### `data/certs`

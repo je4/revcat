@@ -7,7 +7,7 @@ syncjwtkey = "%%SYNC_KEY%%"
 
 [elasticsearch]
 # endpoint = ["http://localhost:9201", "http://localhost:9200"]
-endpoint = ["https://elastic.med.campusderkuenste.ch/"]
+endpoint = ["%%ELASTIC_ENDPOINT"]
 index = "fhnw_ink"
 apikey = "%%ELASTIC_APIKEY%%"
 debug = true

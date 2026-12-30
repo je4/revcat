@@ -70,14 +70,14 @@ func main() {
 		cfgFile = "revcat.toml"
 	}
 
-	conf := &config.ZoomConfig{
+	conf := &config.RevCatConfig{
 		LogLevel: "DEBUG",
 		ElasticSearch: config.ElasticSearchConfig{
 			Debug: false,
 		},
 	}
 
-	if err := config.LoadZoomConfig(cfgFS, cfgFile, conf); err != nil {
+	if err := config.LoadRevCatConfig(cfgFS, cfgFile, conf); err != nil {
 		log.Fatalf("cannot load toml from [%v] %s: %v", cfgFS, cfgFile, err)
 	}
 

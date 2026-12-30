@@ -70,7 +70,7 @@ Reads `data/thema_label.csv` (`class,label_de,label_en`), groups rows by `<paren
 
 Values of type `config.EnvString` support `%%ENV_VAR%%` placeholders resolved from environment variables by `github.com/je4/utils/v2/pkg/config`.
 
-### Top-Level Keys (`RevCatConfig` / `ZoomConfig`)
+### Top-Level Keys (`RevCatConfig`)
 
 | Key | Type | Description |
 | :--- | :--- | :--- |
