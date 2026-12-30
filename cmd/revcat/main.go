@@ -145,7 +145,7 @@ func main() {
 
 	var serverResolver resolver.Resolver
 	if !*local {
-		serverResolver = resolver.NewElasticResolver(elastic, conf.ElasticSearch.Index, conf.Client, conf.ElasticSearch.SearchWeights, conf.ElasticSearch.FieldWeights, logger)
+		serverResolver = resolver.NewElasticResolver(elastic, conf.ElasticSearch.Index, conf.Client, logger)
 	} else {
 		options := badger.DefaultOptions(conf.Badger)
 		if runtime.GOOS != "windows" {

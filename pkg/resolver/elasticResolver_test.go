@@ -5,6 +5,7 @@ import (
 	"encoding/json"
 	"io"
 	"net/http"
+	"os"
 	"strings"
 	"testing"
 
@@ -42,7 +43,7 @@ func TestElasticResolver_AddedBoost(t *testing.T) {
 					t.Fatal(err)
 				}
 				client := &config.Client{Name: "test", AddedBoost: enabled, FieldWeights: map[string]map[string]float64{"[persons].role": {"author": 3}}}
-				r := NewElasticResolver(elastic, "test", map[string]*config.Client{client.Name: client}, nil, nil, nil)
+				r := NewElasticResolver(elastic, "test", map[string]*config.Client{client.Name: client}, nil)
 				ctx := context.WithValue(context.Background(), ContextKeyClient, client.Name)
 				if _, err := r.Search(ctx, "all", query, nil, nil, nil, nil, nil, nil); err != nil {
 					t.Fatal(err)
@@ -159,55 +160,12 @@ func TestParseFieldKey(t *testing.T) {
 
 func TestLoadRevCatConfig_FieldWeights(t *testing.T) {
 	conf := &config.RevCatConfig{}
-	if err := config.LoadRevCatConfig(config.ConfigFS, "revcat.toml", conf); err != nil {
+	if err := config.LoadConfig(os.DirFS("../../config"), "revcat.toml", conf); err != nil {
 		t.Fatalf("failed to load revcat.toml: %v", err)
 	}
 
-	if len(conf.ElasticSearch.FieldWeights) == 0 {
-		t.Fatalf("expected fieldweights to be parsed from revcat.toml, but got empty map")
-	}
-
-	globalPersonRoleWeights, ok := conf.ElasticSearch.FieldWeights["[persons].role"]
-	if !ok {
-		t.Fatalf("expected '[persons].role' to be present in ElasticSearch.FieldWeights")
-	}
-
-	expectedRoles := map[string]float64{
-		"author":      3.0,
-		"artist":      2.5,
-		"director":    2.5,
-		"performer":   2.5,
-		"composer":    2.5,
-		"Composer":    2.5,
-		"camera":      2.0,
-		"editor":      1.5,
-		"creator":     2.0,
-		"contributor": 1.2,
-		"translator":  1.1,
-	}
-
-	for role, expectedWeight := range expectedRoles {
-		weight, ok := globalPersonRoleWeights[role]
-		if !ok {
-			t.Errorf("expected role %q to be present in global [persons].role weights", role)
-			continue
-		}
-		if weight != expectedWeight {
-			t.Errorf("expected role %q to have weight %v, got %v", role, expectedWeight, weight)
-		}
-	}
-
-	// Verify client-specific fieldweights
-	var performanceClient, inkClient *config.Client
-	for _, c := range conf.Client {
-		if c.Name == "performance" {
-			performanceClient = c
-		}
-		if c.Name == "ink" {
-			inkClient = c
-		}
-	}
-
+	// Verify client-specific fieldweights (inheriting defaults from base.toml)
+	performanceClient := conf.Client["performance"]
 	if performanceClient == nil {
 		t.Fatal("expected client 'performance' to exist in config")
 	}
@@ -215,10 +173,11 @@ func TestLoadRevCatConfig_FieldWeights(t *testing.T) {
 	if !ok {
 		t.Fatalf("expected client 'performance' to have '[persons].role' in fieldweights")
 	}
-	if perfRoles["artist"] != 4.0 || perfRoles["performer"] != 4.0 || perfRoles["director"] != 1.5 || perfRoles["author"] != 4.0 || perfRoles["eventcurator"] != 2.0 || perfRoles["contributor"] != 2.0 {
+	if perfRoles["artist"] != 4.0 || perfRoles["performer"] != 4.0 || perfRoles["director"] != 1.5 || perfRoles["author"] != 4.0 || perfRoles["eventcurator"] != 2.0 || perfRoles["contributor"] != 2.0 || perfRoles["composer"] != 2.5 {
 		t.Errorf("unexpected roleweights for client 'performance': %v", perfRoles)
 	}
 
+	inkClient := conf.Client["ink"]
 	if inkClient == nil {
 		t.Fatal("expected client 'ink' to exist in config")
 	}
@@ -273,7 +232,7 @@ func TestElasticResolver_FunctionScoreQueryGeneration(t *testing.T) {
 		FieldWeights: fieldWeights,
 	}
 
-	r := NewElasticResolver(elastic, "test_index", map[string]*config.Client{client.Name: client}, nil, nil, nil)
+	r := NewElasticResolver(elastic, "test_index", map[string]*config.Client{client.Name: client}, nil)
 	ctx := context.WithValue(context.Background(), ContextKeyClient, client.Name)
 
 	query := "Max Mustermann"
@@ -338,112 +297,10 @@ func TestElasticResolver_FunctionScoreQueryGeneration(t *testing.T) {
 	}
 }
 
-func TestElasticResolver_FieldWeightsPrecedence(t *testing.T) {
-	var capturedBody struct {
-		Query map[string]json.RawMessage `json:"query"`
-	}
-
-	elastic, err := elasticsearch.NewTypedClient(elasticsearch.Config{
-		Transport: searchCaptureTransport(func(req *http.Request) (*http.Response, error) {
-			if err := json.NewDecoder(req.Body).Decode(&capturedBody); err != nil {
-				t.Fatal(err)
-			}
-			return &http.Response{
-				StatusCode: http.StatusOK,
-				Header:     http.Header{"X-Elastic-Product": []string{"Elasticsearch"}},
-				Body:       io.NopCloser(strings.NewReader(`{"hits":{"total":{"value":0,"relation":"eq"},"hits":[]}}`)),
-			}, nil
-		}),
-	})
-	if err != nil {
-		t.Fatal(err)
-	}
-
-	globalWeights := map[string]map[string]float64{
-		"[persons].role": {
-			"author":   2.0,
-			"composer": 2.5,
-			"Composer": 2.5,
-		},
-	}
-
-	clientCustom := &config.Client{
-		Name: "custom_client",
-		FieldWeights: map[string]map[string]float64{
-			"[persons].role": {
-				"Author": 5.0,
-			},
-		},
-	}
-
-	clientFallback := &config.Client{
-		Name: "fallback_client",
-	}
-
-	r := NewElasticResolver(elastic, "test_index", map[string]*config.Client{clientCustom.Name: clientCustom, clientFallback.Name: clientFallback}, nil, globalWeights, nil)
-
-	// 1. Client with custom weights merges with global weights and deduplicates case-insensitively
-	ctxCustom := context.WithValue(context.Background(), ContextKeyClient, clientCustom.Name)
-	if _, err := r.Search(ctxCustom, "all", "test", nil, nil, nil, nil, nil, nil); err != nil {
-		t.Fatal(err)
-	}
-	jsonCustom := string(capturedBody.Query["function_score"])
-	if !strings.Contains(jsonCustom, `"weight":5`) {
-		t.Errorf("expected client-specific weight 5, got: %s", jsonCustom)
-	}
-	if !strings.Contains(jsonCustom, `"weight":2.5`) {
-		t.Errorf("expected inherited global composer weight 2.5, got: %s", jsonCustom)
-	}
-	if strings.Contains(jsonCustom, `"weight":2,`) || strings.Contains(jsonCustom, `"weight":2}`) {
-		t.Errorf("expected global author weight 2 to be overridden by client Author weight 5, got: %s", jsonCustom)
-	}
-	if got := strings.Count(strings.ToLower(jsonCustom), `"value":"composer"`); got != 1 {
-		t.Errorf("expected composer/Composer to be deduplicated to 1 entry, got %d in: %s", got, jsonCustom)
-	}
-
-	// 2. Client with fallback to global weights
-	ctxFallback := context.WithValue(context.Background(), ContextKeyClient, clientFallback.Name)
-	if _, err := r.Search(ctxFallback, "all", "test", nil, nil, nil, nil, nil, nil); err != nil {
-		t.Fatal(err)
-	}
-	jsonFallback := string(capturedBody.Query["function_score"])
-	if !strings.Contains(jsonFallback, `"weight":2`) {
-		t.Errorf("expected global fallback weight 2, got: %s", jsonFallback)
-	}
-}
-
 func TestLoadRevCatConfig_SearchWeights(t *testing.T) {
 	conf := &config.RevCatConfig{}
-	if err := config.LoadRevCatConfig(config.ConfigFS, "revcat.toml", conf); err != nil {
+	if err := config.LoadConfig(os.DirFS("../../config"), "revcat.toml", conf); err != nil {
 		t.Fatalf("failed to load revcat.toml: %v", err)
-	}
-
-	if len(conf.ElasticSearch.SearchWeights) == 0 {
-		t.Fatalf("expected searchweights to be parsed from revcat.toml, but got empty map")
-	}
-
-	expectedFields := map[string]float64{
-		"title":            4.0,
-		"persons.name":     4.0,
-		"collectiontitle":  2.0,
-		"series":           2.0,
-		"tags":             2.0,
-		"category":         1.5,
-		"abstract":         1.1,
-		"notes.title":      1.2,
-		"notes.note":       1.0,
-		"media.*.fulltext": 1.0,
-	}
-
-	for field, expectedWeight := range expectedFields {
-		weight, ok := conf.ElasticSearch.SearchWeights[field]
-		if !ok {
-			t.Errorf("expected field %q to be present in searchweights", field)
-			continue
-		}
-		if weight != expectedWeight {
-			t.Errorf("expected field %q to have weight %v, got %v", field, expectedWeight, weight)
-		}
 	}
 
 	// Verify client-specific searchweights
@@ -486,11 +343,6 @@ func TestElasticResolver_SearchWeightsPrecedence(t *testing.T) {
 		t.Fatal(err)
 	}
 
-	globalSearchWeights := map[string]float64{
-		"title":        7.0,
-		"persons.name": 8.0,
-	}
-
 	clientCustom := &config.Client{
 		Name: "custom_client",
 		SearchWeights: map[string]float64{
@@ -502,9 +354,9 @@ func TestElasticResolver_SearchWeightsPrecedence(t *testing.T) {
 		Name: "fallback_client",
 	}
 
-	r := NewElasticResolver(elastic, "test_index", map[string]*config.Client{clientCustom.Name: clientCustom, clientFallback.Name: clientFallback}, globalSearchWeights, nil, nil)
+	r := NewElasticResolver(elastic, "test_index", map[string]*config.Client{clientCustom.Name: clientCustom, clientFallback.Name: clientFallback}, nil)
 
-	// 1. Client with custom weight for title (should be 9.0) and global weight for persons.name (should be 8.0)
+	// 1. Client with custom weight for title (should be 9.0) and code fallback for persons.name (4.0)
 	ctxCustom := context.WithValue(context.Background(), ContextKeyClient, clientCustom.Name)
 	if _, err := r.Search(ctxCustom, "all", "test", nil, nil, nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
@@ -514,19 +366,19 @@ func TestElasticResolver_SearchWeightsPrecedence(t *testing.T) {
 	if !strings.Contains(jsonCustom, `"title^9"`) {
 		t.Errorf("expected client-specific search weight 'title^9', got: %s", jsonCustom)
 	}
-	if !strings.Contains(jsonCustom, `"persons.name^8"`) {
-		t.Errorf("expected global search weight 'persons.name^8', got: %s", jsonCustom)
+	if !strings.Contains(jsonCustom, `"persons.name^4"`) {
+		t.Errorf("expected default search weight 'persons.name^4', got: %s", jsonCustom)
 	}
 
-	// 2. Client fallback: global weight for title (7.0) and fallback for tags (default 2.0)
+	// 2. Client fallback: default weights for title (4.0) and tags (2.0)
 	ctxFallback := context.WithValue(context.Background(), ContextKeyClient, clientFallback.Name)
 	if _, err := r.Search(ctxFallback, "all", "test", nil, nil, nil, nil, nil, nil); err != nil {
 		t.Fatal(err)
 	}
 	bodyBytesFallback, _ := json.Marshal(capturedBody)
 	jsonFallback := string(bodyBytesFallback)
-	if !strings.Contains(jsonFallback, `"title^7"`) {
-		t.Errorf("expected global search weight 'title^7', got: %s", jsonFallback)
+	if !strings.Contains(jsonFallback, `"title^4"`) {
+		t.Errorf("expected default search weight 'title^4', got: %s", jsonFallback)
 	}
 	if !strings.Contains(jsonFallback, `"tags^2"`) {
 		t.Errorf("expected default search weight 'tags^2', got: %s", jsonFallback)
@@ -564,7 +416,7 @@ func TestElasticResolver_SearchWeightsFulltext(t *testing.T) {
 		},
 	}
 
-	r := NewElasticResolver(elastic, "test_index", map[string]*config.Client{client.Name: client}, nil, nil, nil)
+	r := NewElasticResolver(elastic, "test_index", map[string]*config.Client{client.Name: client}, nil)
 	ctx := context.WithValue(context.Background(), ContextKeyClient, client.Name)
 
 	if _, err := r.Search(ctx, "fulltext", "test query", nil, nil, nil, nil, nil, nil); err != nil {
@@ -707,7 +559,7 @@ func TestElasticResolver_EmptyQueryAcrossClients(t *testing.T) {
 		Name: "default_baseline",
 	}
 
-	r := NewElasticResolver(elastic, "test_index", map[string]*config.Client{clientPerformance.Name: clientPerformance, clientInk.Name: clientInk, clientBaseline.Name: clientBaseline}, nil, nil, nil)
+	r := NewElasticResolver(elastic, "test_index", map[string]*config.Client{clientPerformance.Name: clientPerformance, clientInk.Name: clientInk, clientBaseline.Name: clientBaseline}, nil)
 
 	// 1. Performance client empty query
 	t.Run("performance_client_empty_query", func(t *testing.T) {
@@ -817,7 +669,7 @@ func TestElasticResolver_HitScoreMapping(t *testing.T) {
 	}
 
 	client := &config.Client{Name: "test", Groups: []string{"global/guest"}}
-	r := NewElasticResolver(elastic, "test_index", map[string]*config.Client{client.Name: client}, nil, nil, nil)
+	r := NewElasticResolver(elastic, "test_index", map[string]*config.Client{client.Name: client}, nil)
 	ctx := context.WithValue(context.Background(), ContextKeyClient, client.Name)
 	ctx = context.WithValue(ctx, ContextKeyGroups, []string{"global/guest"})
 
@@ -945,7 +797,7 @@ func TestElasticResolver_DeduplicateExistsFilters(t *testing.T) {
 	}
 
 	client := &config.Client{Name: "test", Groups: []string{"global/guest"}}
-	r := NewElasticResolver(elastic, "test_index", map[string]*config.Client{client.Name: client}, nil, nil, nil)
+	r := NewElasticResolver(elastic, "test_index", map[string]*config.Client{client.Name: client}, nil)
 	ctx := context.WithValue(context.Background(), ContextKeyClient, client.Name)
 	ctx = context.WithValue(ctx, ContextKeyGroups, []string{"global/guest"})
 

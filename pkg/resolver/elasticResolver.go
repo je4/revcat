@@ -51,16 +51,14 @@ var defaultSearchWeights = map[string]float64{
 }
 
 // NewElasticResolver creates an ElasticResolver targeting index with an
-// 800-entry LRU object cache and optional global search and field weights.
-func NewElasticResolver(elastic *elasticsearch.TypedClient, index string, clients map[string]*config.Client, searchWeights map[string]float64, fieldWeights map[string]map[string]float64, logger zLogger.ZLogger) *ElasticResolver {
+// 800-entry LRU object cache.
+func NewElasticResolver(elastic *elasticsearch.TypedClient, index string, clients map[string]*config.Client, logger zLogger.ZLogger) *ElasticResolver {
 	r := &ElasticResolver{
-		elastic:       elastic,
-		index:         index,
-		searchWeights: searchWeights,
-		fieldWeights:  fieldWeights,
-		logger:        logger,
-		objectCache:   gcache.New(800).LRU().Build(),
-		client:        make(map[string]*config.Client, len(clients)),
+		elastic:     elastic,
+		index:       index,
+		logger:      logger,
+		objectCache: gcache.New(800).LRU().Build(),
+		client:      make(map[string]*config.Client, len(clients)),
 	}
 	for name, client := range clients {
 		if client == nil {
@@ -93,13 +91,11 @@ var DefaultRecencyBoostTiers = []RecencyBoostTier{
 // ElasticResolver implements Resolver against an Elasticsearch 8 index with
 // per-client filtering, ACL enforcement, scoring boosts, and an LRU cache.
 type ElasticResolver struct {
-	elastic       *elasticsearch.TypedClient
-	logger        zLogger.ZLogger
-	index         string
-	objectCache   gcache.Cache
-	client        map[string]*config.Client
-	searchWeights map[string]float64
-	fieldWeights  map[string]map[string]float64
+	elastic     *elasticsearch.TypedClient
+	logger      zLogger.ZLogger
+	index       string
+	objectCache gcache.Cache
+	client      map[string]*config.Client
 }
 
 // BuildBaseFilter constructs the mandatory Elasticsearch filter clauses for a
@@ -442,11 +438,6 @@ func (r *ElasticResolver) Search(
 					return w
 				}
 			}
-			if r.searchWeights != nil {
-				if w, ok := r.searchWeights[name]; ok {
-					return w
-				}
-			}
 			if def, ok := defaultSearchWeights[name]; ok {
 				return def
 			}
@@ -600,14 +591,13 @@ func (r *ElasticResolver) Search(
 			},
 		}
 	}
-	var clientFieldWeights map[string]map[string]float64
+	var fieldWeights map[string]map[string]float64
 	if client != nil {
-		clientFieldWeights = client.FieldWeights
-		if len(clientFieldWeights) == 0 && r.logger != nil {
+		fieldWeights = client.FieldWeights
+		if len(fieldWeights) == 0 && r.logger != nil {
 			r.logger.Debug().Msgf("client field weights not found for client %s", client.Name)
 		}
 	}
-	fieldWeights := mergeFieldWeights(r.fieldWeights, clientFieldWeights)
 
 	if len(fieldWeights) > 0 && query != "" && searchRequest.Query != nil {
 		fieldKeys := slices.Sorted(maps.Keys(fieldWeights))

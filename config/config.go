@@ -38,15 +38,12 @@ type Client struct {
 	AddedBoost    bool                          `toml:"addedboost"`
 }
 
-// ElasticSearchConfig configures the Elasticsearch connection and global
-// ranking weight defaults.
+// ElasticSearchConfig configures the Elasticsearch connection.
 type ElasticSearchConfig struct {
-	Endpoint      []string                      `toml:"endpoint"`
-	Index         string                        `toml:"index"`
-	ApiKey        config.EnvString              `toml:"apikey"`
-	Debug         bool                          `toml:"debug"`
-	SearchWeights map[string]float64            `toml:"searchweights"`
-	FieldWeights  map[string]map[string]float64 `toml:"fieldweights"`
+	Endpoint []string         `toml:"endpoint"`
+	Index    string           `toml:"index"`
+	ApiKey   config.EnvString `toml:"apikey"`
+	Debug    bool             `toml:"debug"`
 }
 
 // LoadConfig decodes the embedded base TOML configuration into conf and, when

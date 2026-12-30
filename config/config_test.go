@@ -28,12 +28,6 @@ func TestLoadConfig_DefaultClientOnly(t *testing.T) {
 	if time.Duration(c.JWTMaxAge) != 10*time.Minute {
 		t.Errorf("expected jwtmaxage 10m, got %v", time.Duration(c.JWTMaxAge))
 	}
-	if len(conf.ElasticSearch.SearchWeights) != 0 {
-		t.Errorf("expected no global elasticsearch searchweights in base.toml, got %v", conf.ElasticSearch.SearchWeights)
-	}
-	if len(conf.ElasticSearch.FieldWeights) != 0 {
-		t.Errorf("expected no global elasticsearch fieldweights in base.toml, got %v", conf.ElasticSearch.FieldWeights)
-	}
 	expectedRoles := map[string]float64{
 		"composer":   2.5,
 		"camera":     2.0,
