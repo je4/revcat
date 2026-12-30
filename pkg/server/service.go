@@ -80,14 +80,20 @@ func validateJWT[T jwt.Claims](tokenString, key string, claims T, maxAge time.Du
 // NewController builds a Gin-based HTTP/TLS Controller wired with Swagger UI
 // (/swagger/*any), JWT-protected REST routes (/rest/*), and API-key/JWT
 // protected GraphQL routes (/graphql/).
-func NewController(localAddr, externalAddr string, cert *tls.Certificate, serverResolver resolver.Resolver, clients []*config.Client, syncJWTKey string, logger zLogger.ZLogger) *Controller {
+func NewController(localAddr, externalAddr string, cert *tls.Certificate, serverResolver resolver.Resolver, clients map[string]*config.Client, syncJWTKey string, logger zLogger.ZLogger) *Controller {
 	// for faster access
-	clientByApiKey := make(map[string]*config.Client)
-	clientByName := make(map[string]*config.Client)
-	for _, client := range clients {
-		logger.Debug().Msgf("adding client %s with apikey '%s'", client.Name, client.Apikey.String())
+	clientByApiKey := make(map[string]*config.Client, len(clients))
+	clientByName := make(map[string]*config.Client, len(clients))
+	for name, client := range clients {
+		if client == nil {
+			continue
+		}
+		if client.Name == "" {
+			client.Name = name
+		}
+		logger.Debug().Msgf("adding client %s with apikey '%s'", name, client.Apikey.String())
 		clientByApiKey[string(client.Apikey)] = client
-		clientByName[client.Name] = client
+		clientByName[name] = client
 	}
 
 	ctrl := &Controller{

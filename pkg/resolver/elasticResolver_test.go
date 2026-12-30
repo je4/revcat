@@ -42,7 +42,7 @@ func TestElasticResolver_AddedBoost(t *testing.T) {
 					t.Fatal(err)
 				}
 				client := &config.Client{Name: "test", AddedBoost: enabled, FieldWeights: map[string]map[string]float64{"[persons].role": {"author": 3}}}
-				r := NewElasticResolver(elastic, "test", []*config.Client{client}, nil, nil, nil)
+				r := NewElasticResolver(elastic, "test", map[string]*config.Client{client.Name: client}, nil, nil, nil)
 				ctx := context.WithValue(context.Background(), ContextKeyClient, client.Name)
 				if _, err := r.Search(ctx, "all", query, nil, nil, nil, nil, nil, nil); err != nil {
 					t.Fatal(err)
@@ -273,7 +273,7 @@ func TestElasticResolver_FunctionScoreQueryGeneration(t *testing.T) {
 		FieldWeights: fieldWeights,
 	}
 
-	r := NewElasticResolver(elastic, "test_index", []*config.Client{client}, nil, nil, nil)
+	r := NewElasticResolver(elastic, "test_index", map[string]*config.Client{client.Name: client}, nil, nil, nil)
 	ctx := context.WithValue(context.Background(), ContextKeyClient, client.Name)
 
 	query := "Max Mustermann"
@@ -380,7 +380,7 @@ func TestElasticResolver_FieldWeightsPrecedence(t *testing.T) {
 		Name: "fallback_client",
 	}
 
-	r := NewElasticResolver(elastic, "test_index", []*config.Client{clientCustom, clientFallback}, nil, globalWeights, nil)
+	r := NewElasticResolver(elastic, "test_index", map[string]*config.Client{clientCustom.Name: clientCustom, clientFallback.Name: clientFallback}, nil, globalWeights, nil)
 
 	// 1. Client with custom weights merges with global weights and deduplicates case-insensitively
 	ctxCustom := context.WithValue(context.Background(), ContextKeyClient, clientCustom.Name)
@@ -447,15 +447,8 @@ func TestLoadRevCatConfig_SearchWeights(t *testing.T) {
 	}
 
 	// Verify client-specific searchweights
-	var performanceClient, inkClient *config.Client
-	for _, c := range conf.Client {
-		if c.Name == "performance" {
-			performanceClient = c
-		}
-		if c.Name == "ink" {
-			inkClient = c
-		}
-	}
+	performanceClient := conf.Client["performance"]
+	inkClient := conf.Client["ink"]
 
 	if performanceClient == nil {
 		t.Fatal("expected client 'performance' to exist in config")
@@ -509,7 +502,7 @@ func TestElasticResolver_SearchWeightsPrecedence(t *testing.T) {
 		Name: "fallback_client",
 	}
 
-	r := NewElasticResolver(elastic, "test_index", []*config.Client{clientCustom, clientFallback}, globalSearchWeights, nil, nil)
+	r := NewElasticResolver(elastic, "test_index", map[string]*config.Client{clientCustom.Name: clientCustom, clientFallback.Name: clientFallback}, globalSearchWeights, nil, nil)
 
 	// 1. Client with custom weight for title (should be 9.0) and global weight for persons.name (should be 8.0)
 	ctxCustom := context.WithValue(context.Background(), ContextKeyClient, clientCustom.Name)
@@ -571,7 +564,7 @@ func TestElasticResolver_SearchWeightsFulltext(t *testing.T) {
 		},
 	}
 
-	r := NewElasticResolver(elastic, "test_index", []*config.Client{client}, nil, nil, nil)
+	r := NewElasticResolver(elastic, "test_index", map[string]*config.Client{client.Name: client}, nil, nil, nil)
 	ctx := context.WithValue(context.Background(), ContextKeyClient, client.Name)
 
 	if _, err := r.Search(ctx, "fulltext", "test query", nil, nil, nil, nil, nil, nil); err != nil {
@@ -714,7 +707,7 @@ func TestElasticResolver_EmptyQueryAcrossClients(t *testing.T) {
 		Name: "default_baseline",
 	}
 
-	r := NewElasticResolver(elastic, "test_index", []*config.Client{clientPerformance, clientInk, clientBaseline}, nil, nil, nil)
+	r := NewElasticResolver(elastic, "test_index", map[string]*config.Client{clientPerformance.Name: clientPerformance, clientInk.Name: clientInk, clientBaseline.Name: clientBaseline}, nil, nil, nil)
 
 	// 1. Performance client empty query
 	t.Run("performance_client_empty_query", func(t *testing.T) {
@@ -824,7 +817,7 @@ func TestElasticResolver_HitScoreMapping(t *testing.T) {
 	}
 
 	client := &config.Client{Name: "test", Groups: []string{"global/guest"}}
-	r := NewElasticResolver(elastic, "test_index", []*config.Client{client}, nil, nil, nil)
+	r := NewElasticResolver(elastic, "test_index", map[string]*config.Client{client.Name: client}, nil, nil, nil)
 	ctx := context.WithValue(context.Background(), ContextKeyClient, client.Name)
 	ctx = context.WithValue(ctx, ContextKeyGroups, []string{"global/guest"})
 
@@ -952,7 +945,7 @@ func TestElasticResolver_DeduplicateExistsFilters(t *testing.T) {
 	}
 
 	client := &config.Client{Name: "test", Groups: []string{"global/guest"}}
-	r := NewElasticResolver(elastic, "test_index", []*config.Client{client}, nil, nil, nil)
+	r := NewElasticResolver(elastic, "test_index", map[string]*config.Client{client.Name: client}, nil, nil, nil)
 	ctx := context.WithValue(context.Background(), ContextKeyClient, client.Name)
 	ctx = context.WithValue(ctx, ContextKeyGroups, []string{"global/guest"})
 

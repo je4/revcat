@@ -62,7 +62,7 @@ func main() {
 		LogLevel:     "DEBUG",
 		LocalAddr:    "localhost:81",
 		ExternalAddr: "http://localhost:81/graphql",
-		Client:       []*config.Client{},
+		Client:       map[string]*config.Client{},
 		ElasticSearch: config.ElasticSearchConfig{
 			Debug: false,
 		},
@@ -138,13 +138,7 @@ func main() {
 	}
 	defer func() { _ = db.Close() }()
 
-	var client *config.Client
-	for _, c := range conf.Client {
-		if c.Name == *clientParam {
-			client = c
-			break
-		}
-	}
+	client := conf.Client[*clientParam]
 	if client == nil {
 		logger.Panic().Msgf("client %s not found in config file", *clientParam)
 	}

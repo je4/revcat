@@ -13,14 +13,13 @@ index = "fhnw_ink"
 apikey = "%%ELASTIC_APIKEY%%"
 debug = true
 
-[[client]]
-name = "performance"
+[client.performance]
 apikey = "%%TEST.APIKEY%%"
 groups = ["global/guest"]
 jwtkey = "%%TEST.JWTKEY%%" # ":Xf/#|IKYrDsNi4]LN*o(W7;:"
 jwtmaxage = "10m"
 addedBoost = true
-[client.searchweights]
+[client.performance.searchweights]
 "title" = 3.0
 "persons.name" = 5.0
 "collectiontitle" = 2.0
@@ -31,18 +30,18 @@ addedBoost = true
 "notes.title" = 1.2
 "notes.note" = 1.0
 "media.*.fulltext" = 1.0
-[client.fieldweights.type]
+[client.performance.fieldweights.type]
 "performance" = 5.0
 "Performance" = 5.0
-[client.fieldweights."[persons].role"]
+[client.performance.fieldweights."[persons].role"]
 "artist" = 4.0
 "performer" = 4.0
 "director" = 1.5
 "author" = 4.0
 "eventcurator" = 2.0
 "contributor" = 2.0
-[[client.and]]
-[[client.and.or]]
+[[client.performance.and]]
+[[client.performance.and.or]]
 field = "category.keyword"
 values = [
     "zotero2!!PCB_Basel",
@@ -62,13 +61,12 @@ values = [
     "zotero2!!Werke!!Hochschule für Musik!!Motet Cycles"
 ]
 
-[[client]]
-name = "ink"
+[client.ink]
 apikey = "%%INK.APIKEY%%"
 groups = ["global/guest"]
 jwtkey = "%%TEST.JWTKEY%%" # ":Xf/#|IKYrDsNi4]LN*o(W7;:"
 jwtmaxage = "10m"
-[client.searchweights]
+[client.ink.searchweights]
 "title" = 3.0
 "persons.name" = 5.0
 "collectiontitle" = 2.0
@@ -80,7 +78,7 @@ jwtmaxage = "10m"
 "notes.note" = 1.0
 "media.*.fulltext" = 1.0
 
-[client.fieldweights."[persons].role"]
+[client.ink.fieldweights."[persons].role"]
 "author" = 4.0
 "editor" = 2.0
 "creator" = 2.0

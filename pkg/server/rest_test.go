@@ -412,7 +412,7 @@ func TestSearchMarkdownEndpoints(t *testing.T) {
 		},
 	}
 
-	ctrl := NewController("localhost:8080", "http://localhost:8080/graphql", nil, mockRes, []*config.Client{perfClient}, secret, logger)
+	ctrl := NewController("localhost:8080", "http://localhost:8080/graphql", nil, mockRes, map[string]*config.Client{perfClient.Name: perfClient}, secret, logger)
 
 	now := time.Now()
 	validToken, err := generateTestToken(secret, &jwt.RegisteredClaims{
@@ -553,7 +553,7 @@ func TestSearchMarkdownEndpoints(t *testing.T) {
 			},
 		}
 
-		ctrlAdded := NewController("localhost:8080", "http://localhost:8080/graphql", nil, mockResAdded, []*config.Client{addedClient, perfClient}, secret, logger)
+		ctrlAdded := NewController("localhost:8080", "http://localhost:8080/graphql", nil, mockResAdded, map[string]*config.Client{addedClient.Name: addedClient, perfClient.Name: perfClient}, secret, logger)
 
 		req := httptest.NewRequest(http.MethodGet, "/rest/search/recent?client=added_boost_client&baseline=default_baseline", nil)
 		req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", validToken))
@@ -616,7 +616,7 @@ func TestSearchMarkdownEndpoints(t *testing.T) {
 			},
 		}
 
-		ctrlAdded := NewController("localhost:8080", "http://localhost:8080/graphql", nil, mockResAdded, []*config.Client{addedClient}, secret, logger)
+		ctrlAdded := NewController("localhost:8080", "http://localhost:8080/graphql", nil, mockResAdded, map[string]*config.Client{addedClient.Name: addedClient}, secret, logger)
 
 		req := httptest.NewRequest(http.MethodGet, "/rest/search/?allow_empty=true&client=added_boost_client&baseline=default_baseline", nil)
 		req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", validToken))
@@ -655,7 +655,7 @@ func TestSearchMarkdownEndpoints(t *testing.T) {
 
 	t.Run("search internal resolver error", func(t *testing.T) {
 		errResolver := &mockResolver{err: errors.New("resolver search failed")}
-		errCtrl := NewController("localhost:8080", "http://localhost:8080/graphql", nil, errResolver, []*config.Client{perfClient}, secret, logger)
+		errCtrl := NewController("localhost:8080", "http://localhost:8080/graphql", nil, errResolver, map[string]*config.Client{perfClient.Name: perfClient}, secret, logger)
 
 		req := httptest.NewRequest(http.MethodGet, "/rest/search/muda%20mathis", nil)
 		req.Header.Set("Authorization", fmt.Sprintf("Bearer %s", validToken))

@@ -112,13 +112,7 @@ func main() {
 	}
 	var logger zLogger.ZLogger = &_logger
 
-	var client *config.Client
-	for _, c := range conf.Client {
-		if c.Name == *clientParam {
-			client = c
-			break
-		}
-	}
+	client := conf.Client[*clientParam]
 	if client == nil {
 		logger.Panic().Msgf("client %s not found in config file", *clientParam)
 	}

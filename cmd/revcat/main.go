@@ -67,7 +67,7 @@ func main() {
 	}
 
 	conf := &config.RevCatConfig{
-		Client: []*config.Client{},
+		Client: map[string]*config.Client{},
 		ElasticSearch: config.ElasticSearchConfig{
 			Debug: false,
 		},

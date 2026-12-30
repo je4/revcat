@@ -64,7 +64,7 @@ func main() {
 		LogLevel:     "DEBUG",
 		LocalAddr:    "localhost:81",
 		ExternalAddr: "http://localhost:81/graphql",
-		Client:       []*config.Client{},
+		Client:       map[string]*config.Client{},
 		ElasticSearch: config.ElasticSearchConfig{
 			Debug: false,
 		},

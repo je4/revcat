@@ -36,3 +36,30 @@ debug = true
 "creator" = 2.0
 "contributor" = 1.2
 "translator" = 1.1
+
+[client.default]
+apikey = "%%CLIENT_APIKEY%%"
+groups = ["global/guest"]
+jwtkey = "%%CLIENT_JWTKEY%%"
+jwtmaxage = "10m"
+[client.default.searchweights]
+"title" = 3.0
+"persons.name" = 5.0
+"collectiontitle" = 2.0
+"series" = 2.0
+"tags" = 2.0
+"category" = 1.5
+"abstract" = 1.1
+"notes.title" = 1.2
+"notes.note" = 1.0
+"media.*.fulltext" = 1.0
+[client.default.fieldweights.type]
+"performance" = 5.0
+"Performance" = 5.0
+[client.default.fieldweights."[persons].role"]
+"artist" = 4.0
+"performer" = 4.0
+"director" = 1.5
+"author" = 4.0
+"eventcurator" = 2.0
+"contributor" = 2.0

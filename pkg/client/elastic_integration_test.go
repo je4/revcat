@@ -251,7 +251,10 @@ func TestSearchRoleScoreFunctionIntegration(t *testing.T) {
 		Groups:       []string{"global/guest"},
 		FieldWeights: map[string]map[string]float64{},
 	}
-	clients := []*config.Client{clientWithRoles, clientWithoutRoles}
+	clients := map[string]*config.Client{
+		clientWithRoles.Name:    clientWithRoles,
+		clientWithoutRoles.Name: clientWithoutRoles,
+	}
 
 	logger := newTestLogger()
 	testResolver := resolver.NewElasticResolver(elastic, conf.ElasticSearch.Index, clients, nil, nil, logger)
@@ -415,13 +418,7 @@ func TestPerformanceClientSearchMudaMathisIntegration(t *testing.T) {
 	}
 
 	// 5. Verify client 'performance' is loaded from config and add baseline client
-	var performanceClient *config.Client
-	for _, c := range conf.Client {
-		if c.Name == "performance" {
-			performanceClient = c
-			break
-		}
-	}
+	performanceClient := conf.Client["performance"]
 	if performanceClient == nil {
 		t.Fatalf("client 'performance' not found in revcat.toml")
 	}
@@ -432,7 +429,11 @@ func TestPerformanceClientSearchMudaMathisIntegration(t *testing.T) {
 		SearchWeights: map[string]float64{},
 		FieldWeights:  map[string]map[string]float64{},
 	}
-	clients := append([]*config.Client{baselineClient}, conf.Client...)
+	clients := make(map[string]*config.Client, len(conf.Client)+1)
+	clients[baselineClient.Name] = baselineClient
+	for name, c := range conf.Client {
+		clients[name] = c
+	}
 
 	logger := newTestLogger()
 	testResolver := resolver.NewElasticResolver(

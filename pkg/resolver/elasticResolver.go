@@ -52,7 +52,7 @@ var defaultSearchWeights = map[string]float64{
 
 // NewElasticResolver creates an ElasticResolver targeting index with an
 // 800-entry LRU object cache and optional global search and field weights.
-func NewElasticResolver(elastic *elasticsearch.TypedClient, index string, clients []*config.Client, searchWeights map[string]float64, fieldWeights map[string]map[string]float64, logger zLogger.ZLogger) *ElasticResolver {
+func NewElasticResolver(elastic *elasticsearch.TypedClient, index string, clients map[string]*config.Client, searchWeights map[string]float64, fieldWeights map[string]map[string]float64, logger zLogger.ZLogger) *ElasticResolver {
 	r := &ElasticResolver{
 		elastic:       elastic,
 		index:         index,
@@ -60,10 +60,16 @@ func NewElasticResolver(elastic *elasticsearch.TypedClient, index string, client
 		fieldWeights:  fieldWeights,
 		logger:        logger,
 		objectCache:   gcache.New(800).LRU().Build(),
-		client:        make(map[string]*config.Client),
+		client:        make(map[string]*config.Client, len(clients)),
 	}
-	for _, client := range clients {
-		r.client[client.Name] = client
+	for name, client := range clients {
+		if client == nil {
+			continue
+		}
+		if client.Name == "" {
+			client.Name = name
+		}
+		r.client[name] = client
 	}
 	return r
 }
