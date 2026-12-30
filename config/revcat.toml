@@ -31,15 +31,18 @@ addedBoost = true
 "notes.note" = 1.0
 "media.*.fulltext" = 1.0
 [client.performance.fieldweights.type]
-"performance" = 5.0
-"Performance" = 5.0
+"performance" = 3.0
+"Performance" = 3.0
 [client.performance.fieldweights."[persons].role"]
-"artist" = 4.0
-"performer" = 4.0
+"artist" = 6.0
+"performer" = 6.0
 "director" = 1.5
 "author" = 4.0
 "eventcurator" = 2.0
 "contributor" = 2.0
+[client.performance.andboostweights]
+"title" = 3.0
+"persons.name" = 10.0
 [[client.performance.and]]
 [[client.performance.and.or]]
 field = "category.keyword"
