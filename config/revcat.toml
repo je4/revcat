@@ -61,7 +61,11 @@ values = [
     "zotero2!!Interviews Archiv Performativ",
     "zotero2!!Performance Art",
     "zotero2!!Perf en Bref",
-    "zotero2!!Werke!!Hochschule für Musik!!Motet Cycles"
+    "zotero2!!Werke!!Hochschule für Musik!!Motet Cycles",
+    "zotero2!!migma",
+    "zotero2!!Dokumentation Archiv Performativ",
+    "zotero2!!Monos",
+    "zotero2!!PPP-ProgrPerformancePlattform"
 ]
 
 [client.ink]
